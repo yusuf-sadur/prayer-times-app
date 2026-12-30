@@ -12,7 +12,7 @@ val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val githubRepo = keystoreProps.getProperty("githubRepo") ?: "OWNER/prayer-times-app"
+val githubRepo = keystoreProps.getProperty("githubRepo") ?: "yusuf-sadur/prayer-times-app"
 
 android {
     namespace = "com.prayertimes.app"
