@@ -21,8 +21,12 @@ class PrayerComplicationService : SuspendingComplicationDataSourceService() {
 
     private fun tapIntent(): PendingIntent = PendingIntent.getActivity(
         this,
-        0,
-        Intent(this, WearMainActivity::class.java),
+        101,
+        Intent(this, WearMainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        },
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
