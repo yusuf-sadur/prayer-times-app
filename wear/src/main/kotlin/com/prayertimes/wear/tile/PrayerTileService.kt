@@ -108,10 +108,10 @@ class PrayerTileService : TileService() {
         deviceParams: DeviceParametersBuilders.DeviceParameters,
     ): LayoutElementBuilders.Layout {
         val emeraldHex = 0xFF34D399.toInt()
-        val emeraldTintHex = 0x2434D399.toInt()
-        val emeraldBorderHex = 0x6034D399.toInt()
         val goldHex = 0xFFE6C280.toInt()
-        val trackHex = 0xFF1F2B27.toInt()
+        val goldTintHex = 0x26E6C280.toInt()
+        val goldBorderHex = 0x70E6C280.toInt()
+        val trackHex = 0xFF232F2B.toInt()
 
         val today = PrayerTimeCalculator.currentDateInZone(window.currentPrayerStart, state.city)
         val hijri = HijriCalendarConverter.fromGregorian(today)
@@ -144,14 +144,14 @@ class PrayerTileService : TileService() {
             )
             .build()
 
-        // Full-edge progress arc with clearly visible dark track
+        // Full-edge Warm Sand gold progress arc matching the Qiblah Tile
         val edgeProgressArc = CircularProgressIndicator.Builder()
             .setProgress(window.progressFraction)
             .setStartAngle(-170f)
             .setEndAngle(170f)
             .setStrokeWidth(dp(5f))
             .setCircularProgressIndicatorColors(
-                ProgressIndicatorColors(argb(emeraldHex), argb(trackHex)),
+                ProgressIndicatorColors(argb(goldHex), argb(trackHex)),
             )
             .build()
 
@@ -187,22 +187,22 @@ class PrayerTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(argb(emeraldTintHex))
+                            .setColor(argb(goldTintHex))
                             .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(100f)).build())
                             .build(),
                     )
                     .setBorder(
                         ModifiersBuilders.Border.Builder()
                             .setWidth(dp(1f))
-                            .setColor(argb(emeraldBorderHex))
+                            .setColor(argb(goldBorderHex))
                             .build(),
                     )
                     .setPadding(
                         ModifiersBuilders.Padding.Builder()
-                            .setStart(dp(13f))
-                            .setEnd(dp(13f))
-                            .setTop(dp(4f))
-                            .setBottom(dp(4f))
+                            .setStart(dp(14f))
+                            .setEnd(dp(14f))
+                            .setTop(dp(4.5f))
+                            .setBottom(dp(4.5f))
                             .build(),
                     )
                     .build(),
@@ -215,7 +215,7 @@ class PrayerTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(13f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(emeraldHex))
+                            .setColor(argb(goldHex))
                             .build(),
                     )
                     .setMaxLines(1)
@@ -252,7 +252,7 @@ class PrayerTileService : TileService() {
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(launchApp).build())
             .addContent(
                 LayoutElementBuilders.Text.Builder()
-                    .setText("${state.city.displayName.uppercase()} · ${hijri.day} ${hijri.monthNameEn.uppercase()}")
+                    .setText("● ${state.city.displayName.uppercase()} · ${hijri.day} ${hijri.monthNameEn.uppercase()}")
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(9f))
@@ -263,7 +263,7 @@ class PrayerTileService : TileService() {
                     .setMaxLines(1)
                     .build(),
             )
-            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(4f)).build())
+            .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(5f)).build())
             .addContent(
                 LayoutElementBuilders.Text.Builder()
                     .setText(window.nextPrayer.displayName.uppercase())
@@ -282,7 +282,7 @@ class PrayerTileService : TileService() {
                     .setText(nextTimeStr)
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
-                            .setSize(sp(28f))
+                            .setSize(sp(30f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                             .setColor(argb(0xFFFFFFFF.toInt()))
                             .build(),
@@ -387,6 +387,6 @@ class PrayerTileService : TileService() {
     }
 
     companion object {
-        private const val RESOURCES_VERSION = "5"
+        private const val RESOURCES_VERSION = "6"
     }
 }
