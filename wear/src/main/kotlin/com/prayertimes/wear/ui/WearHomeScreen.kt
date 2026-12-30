@@ -1,5 +1,6 @@
 package com.prayertimes.wear.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,12 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,19 +56,32 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val gregorianShort = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
-// Shared Emerald Jade & Champagne Gold palette
+// Shared OLED Black, Subtle Emerald & Warm Sand Liquid Glass palette (matches phone)
 internal val WearEmerald = Color(0xFF34D399)
-internal val WearEmeraldDeep = Color(0xFF10B981)
-internal val WearGold = Color(0xFFE5C17B)
-internal val WearDialTrack = Color(0xFF2E403A)
-internal val WearDialTicks = Color(0xFF3E554D)
-internal val WearCardBg = Color(0xFF0E1513)
-internal val WearCardBorder = Color(0xFF1F2F2A)
+internal val WearEmeraldDeep = Color(0xFF0F7659)
+internal val WearGold = Color(0xFFE6C280)
+internal val WearDialTrack = Color.White.copy(alpha = 0.14f)
+internal val WearDialTicks = Color.White.copy(alpha = 0.22f)
+internal val WearCardBg = Color(0xFF131917)
+internal val WearCardBorder = Color(0xFF26332E)
+
+internal fun wearGlassRimBrush(): Brush = Brush.verticalGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.24f),
+        Color.White.copy(alpha = 0.06f),
+        WearEmerald.copy(alpha = 0.12f),
+    ),
+)
+
+internal fun wearGlassFillBrush(): Brush = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFF1B2421).copy(alpha = 0.72f),
+        Color(0xFF0B0F0E).copy(alpha = 0.62f),
+    ),
+)
 
 @Composable
 fun WearHomeScreen(
@@ -78,6 +92,7 @@ fun WearHomeScreen(
     // initialCenterItemIndex = 0 + autoCentering = null prevents TimeText overlapping the date header
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val lifecycleOwner = LocalLifecycleOwner.current
+    val view = LocalView.current
     var now by remember { mutableStateOf(Instant.now()) }
 
     LaunchedEffect(lifecycleOwner) {
@@ -97,8 +112,8 @@ fun WearHomeScreen(
             .background(Color.Black)
             .background(
                 Brush.radialGradient(
-                    colors = listOf(WearEmerald.copy(alpha = 0.13f), Color.Black),
-                    radius = 360f,
+                    colors = listOf(WearEmerald.copy(alpha = 0.16f), Color.Black),
+                    radius = 340f,
                 ),
             ),
     ) {
@@ -110,7 +125,7 @@ fun WearHomeScreen(
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Loading…", color = Color(0xFF93A69F), fontSize = 13.sp)
+                    Text("Loading…", color = Color(0xFF91A09A), fontSize = 13.sp)
                 }
             } else {
                 val today = PrayerTimeCalculator.currentDateInZone(now, state.city)
@@ -118,6 +133,11 @@ fun WearHomeScreen(
                 val countdown = PrayerTimeCalculator.formatCountdown(window.remaining)
                 val nextTimeStr = PrayerTimeCalculator.formatInstant(
                     window.nextPrayerTime,
+                    state.city.zoneId,
+                    state.use24Hour,
+                )
+                val currentStartStr = PrayerTimeCalculator.formatInstant(
+                    window.currentPrayerStart,
                     state.city.zoneId,
                     state.use24Hour,
                 )
@@ -139,147 +159,124 @@ fun WearHomeScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "${state.city.displayName.uppercase()}  ·  ${today.format(gregorianShort)}",
-                                color = Color(0xFFEAF2EF),
-                                fontSize = 10.5.sp,
+                                color = Color(0xFFF5F7F6),
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(modifier = Modifier.height(1.dp))
                             Text(
                                 text = "${hijri.day} ${hijri.monthNameEn} ${hijri.year}  ·  ${hijri.formattedAr()}",
                                 color = WearGold,
-                                fontSize = 9.5.sp,
+                                fontSize = 9.sp,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                             )
                         }
                     }
 
-                    // High-visibility celestial dial with visible unfilled track & tick marks
+                    // Frosted Liquid Glass Hero Card with sleek Emerald-to-Gold linear timeline (matches phone)
                     item(key = "hero") {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            contentAlignment = Alignment.Center,
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(wearGlassFillBrush())
+                                .border(1.dp, wearGlassRimBrush(), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(WearGold),
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "${window.nextPrayer.displayName.uppercase()} IN",
+                                    color = WearGold,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = countdown,
+                                color = Color.White,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(136.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(WearEmerald.copy(alpha = 0.14f))
+                                    .border(1.dp, WearEmerald.copy(alpha = 0.36f), RoundedCornerShape(100.dp))
+                                    .padding(horizontal = 9.dp, vertical = 2.dp),
                             ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val stroke = 7.dp.toPx()
-                                    val inset = stroke + 4.dp.toPx()
-                                    val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                                    val topLeft = Offset(inset, inset)
-                                    val center = Offset(size.width / 2f, size.height / 2f)
-                                    val r = arcSize.width / 2f
-                                    val startAngle = 140f
-                                    val totalSweep = 260f
-                                    val progress = window.progressFraction.coerceIn(0f, 1f)
-                                    val activeSweep = totalSweep * progress
-
-                                    // Subtle watchmaker bezel ticks
-                                    val tickCount = 24
-                                    for (i in 0..tickCount) {
-                                        val frac = i.toFloat() / tickCount
-                                        val rad = Math.toRadians((startAngle + totalSweep * frac).toDouble())
-                                        drawLine(
-                                            color = if (frac <= progress) WearEmerald.copy(alpha = 0.7f) else WearDialTicks,
-                                            start = Offset(
-                                                center.x + ((r + stroke * 0.65f) * cos(rad)).toFloat(),
-                                                center.y + ((r + stroke * 0.65f) * sin(rad)).toFloat(),
-                                            ),
-                                            end = Offset(
-                                                center.x + ((r + stroke * 0.95f) * cos(rad)).toFloat(),
-                                                center.y + ((r + stroke * 0.95f) * sin(rad)).toFloat(),
-                                            ),
-                                            strokeWidth = if (i % 6 == 0) 1.6.dp.toPx() else 1.dp.toPx(),
-                                            cap = StrokeCap.Round,
-                                        )
-                                    }
-
-                                    // Clearly visible unfilled dial track
-                                    drawArc(
-                                        color = WearDialTrack,
-                                        startAngle = startAngle,
-                                        sweepAngle = totalSweep,
-                                        useCenter = false,
-                                        topLeft = topLeft,
-                                        size = arcSize,
-                                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                    )
-                                    if (activeSweep > 0.5f) {
-                                        drawArc(
-                                            color = WearEmerald.copy(alpha = 0.22f),
-                                            startAngle = startAngle,
-                                            sweepAngle = activeSweep,
-                                            useCenter = false,
-                                            topLeft = topLeft,
-                                            size = arcSize,
-                                            style = Stroke(width = stroke * 1.8f, cap = StrokeCap.Round),
-                                        )
-                                        drawArc(
-                                            brush = Brush.sweepGradient(
-                                                colors = listOf(WearEmeraldDeep, WearEmerald, WearGold, WearEmeraldDeep),
-                                                center = center,
-                                            ),
-                                            startAngle = startAngle,
-                                            sweepAngle = activeSweep,
-                                            useCenter = false,
-                                            topLeft = topLeft,
-                                            size = arcSize,
-                                            style = Stroke(width = stroke, cap = StrokeCap.Round),
-                                        )
-                                    }
-
-                                    val tipRad = Math.toRadians((startAngle + activeSweep).toDouble())
-                                    val cx = center.x + (r * cos(tipRad)).toFloat()
-                                    val cy = center.y + (r * sin(tipRad)).toFloat()
-                                    drawCircle(
-                                        color = WearGold.copy(alpha = 0.35f),
-                                        radius = 6.dp.toPx(),
-                                        center = Offset(cx, cy),
-                                    )
-                                    drawCircle(
-                                        color = WearGold,
-                                        radius = 3.2.dp.toPx(),
-                                        center = Offset(cx, cy),
-                                    )
-                                    drawCircle(
-                                        color = Color.White,
-                                        radius = 1.6.dp.toPx(),
-                                        center = Offset(cx, cy),
+                                Text(
+                                    text = "${window.nextPrayer.displayName} $nextTimeStr · ${window.currentPrayer.displayName} now",
+                                    color = WearEmerald,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp),
+                            ) {
+                                val trackH = 4.5.dp.toPx()
+                                val cy = size.height / 2f
+                                val progress = window.progressFraction.coerceIn(0f, 1f)
+                                val fillW = (size.width * progress).coerceAtLeast(trackH)
+                                drawRoundRect(
+                                    color = WearDialTrack,
+                                    topLeft = Offset(0f, cy - trackH / 2f),
+                                    size = Size(size.width, trackH),
+                                    cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+                                )
+                                if (progress > 0f) {
+                                    drawRoundRect(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(WearEmeraldDeep, WearEmerald, WearGold),
+                                            startX = 0f,
+                                            endX = fillW,
+                                        ),
+                                        topLeft = Offset(0f, cy - trackH / 2f),
+                                        size = Size(fillW, trackH),
+                                        cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
                                     )
                                 }
-
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = window.currentPrayer.displayName.uppercase(),
-                                        color = WearEmerald,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.9.sp,
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = countdown,
-                                        color = Color.White,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = "${window.nextPrayer.displayName} · $nextTimeStr",
-                                        color = WearGold,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
+                                val orbX = (size.width * progress).coerceIn(4.5.dp.toPx(), size.width - 4.5.dp.toPx())
+                                drawCircle(color = WearGold.copy(alpha = 0.34f), radius = 5.dp.toPx(), center = Offset(orbX, cy))
+                                drawCircle(color = WearGold, radius = 2.8.dp.toPx(), center = Offset(orbX, cy))
+                                drawCircle(color = Color.White, radius = 1.2.dp.toPx(), center = Offset(orbX, cy))
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = currentStartStr,
+                                    color = Color(0xFF91A09A),
+                                    fontSize = 8.sp,
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
+                                Text(
+                                    text = nextTimeStr,
+                                    color = WearGold,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
                             }
                         }
                     }
 
-                    // All 6 prayer times (full names including "Sunrise")
+                    // All 6 prayer times (full names including "Sunrise" & Arabic underneath)
                     items(
                         items = PrayerType.entries,
                         key = { it.name },
@@ -297,20 +294,18 @@ fun WearHomeScreen(
                                 .background(
                                     if (isActive) {
                                         Brush.horizontalGradient(
-                                            colors = listOf(WearEmerald.copy(alpha = 0.22f), WearCardBg),
+                                            colors = listOf(WearEmerald.copy(alpha = 0.22f), Color(0xFF0E1412)),
                                         )
                                     } else {
-                                        Brush.horizontalGradient(
-                                            colors = listOf(WearCardBg, WearCardBg),
-                                        )
+                                        wearGlassFillBrush()
                                     },
                                 )
                                 .border(
                                     width = 1.dp,
                                     color = when {
                                         isActive -> WearEmerald.copy(alpha = 0.50f)
-                                        isNext -> WearGold.copy(alpha = 0.35f)
-                                        else -> WearCardBorder
+                                        isNext -> WearGold.copy(alpha = 0.38f)
+                                        else -> Color.White.copy(alpha = 0.12f)
                                     },
                                     shape = RoundedCornerShape(16.dp),
                                 )
@@ -332,7 +327,7 @@ fun WearHomeScreen(
                                     color = when {
                                         isActive -> WearEmerald
                                         isNext -> WearGold
-                                        else -> Color(0xFFEAF2EF)
+                                        else -> Color(0xFFF5F7F6)
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = if (isActive || isNext) FontWeight.Bold else FontWeight.Medium,
@@ -343,7 +338,7 @@ fun WearHomeScreen(
                                     color = when {
                                         isActive -> WearEmerald.copy(alpha = 0.80f)
                                         isNext -> WearGold.copy(alpha = 0.78f)
-                                        else -> Color(0xFF93A69F)
+                                        else -> Color(0xFF91A09A)
                                     },
                                     fontSize = 9.5.sp,
                                     maxLines = 1,
@@ -351,7 +346,7 @@ fun WearHomeScreen(
                             }
                             Text(
                                 text = timeText,
-                                color = if (isActive) Color.White else Color(0xFFC5D2CD),
+                                color = if (isActive) Color.White else Color(0xFFC8D4CF),
                                 fontSize = 12.sp,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -365,9 +360,12 @@ fun WearHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(100.dp))
-                                .background(Color(0xFF1A170D))
-                                .border(1.dp, WearGold.copy(alpha = 0.40f), RoundedCornerShape(100.dp))
-                                .clickable(onClick = onOpenQiblah)
+                                .background(WearGold.copy(alpha = 0.16f))
+                                .border(1.dp, WearGold.copy(alpha = 0.50f), RoundedCornerShape(100.dp))
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    onOpenQiblah()
+                                }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -375,7 +373,7 @@ fun WearHomeScreen(
                                 text = "Qiblah",
                                 color = WearGold,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -385,15 +383,18 @@ fun WearHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(100.dp))
-                                .background(Color(0xFF13201C))
-                                .border(1.dp, WearCardBorder, RoundedCornerShape(100.dp))
-                                .clickable(onClick = onOpenSettings)
+                                .background(wearGlassFillBrush())
+                                .border(1.dp, wearGlassRimBrush(), RoundedCornerShape(100.dp))
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    onOpenSettings()
+                                }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "Settings",
-                                color = WearEmerald,
+                                color = WearGold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )

@@ -108,8 +108,8 @@ class PrayerTileService : TileService() {
         val emeraldHex = 0xFF34D399.toInt()
         val emeraldTintHex = 0x2634D399.toInt()
         val emeraldBorderHex = 0x6634D399.toInt()
-        val goldHex = 0xFFE5C17B.toInt()
-        val trackHex = 0xFF2E403A.toInt()
+        val goldHex = 0xFFE6C280.toInt()
+        val trackHex = 0xFF232F2B.toInt()
 
         val today = PrayerTimeCalculator.currentDateInZone(window.currentPrayerStart, state.city)
         val hijri = HijriCalendarConverter.fromGregorian(today)

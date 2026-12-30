@@ -1,6 +1,8 @@
 package com.prayertimes.wear.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ fun WearSettingsScreen(
     onBack: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    val view = LocalView.current
 
     AppScaffold(
         timeText = { TimeText() },
@@ -104,7 +107,10 @@ fun WearSettingsScreen(
                                 if (selected) WearEmerald.copy(alpha = 0.55f) else WearCardBorder,
                                 RoundedCornerShape(16.dp),
                             )
-                            .clickable { onSelectCity(city.id) }
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                onSelectCity(city.id)
+                            }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -139,7 +145,10 @@ fun WearSettingsScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(WearCardBg)
                             .border(1.dp, WearCardBorder, RoundedCornerShape(16.dp))
-                            .clickable { onToggle24Hour(!state.use24Hour) }
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onToggle24Hour(!state.use24Hour)
+                            }
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -177,7 +186,10 @@ fun WearSettingsScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(WearCardBg)
                             .border(1.dp, WearCardBorder, RoundedCornerShape(16.dp))
-                            .clickable { onToggleNotifications(!state.notificationsEnabled) }
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onToggleNotifications(!state.notificationsEnabled)
+                            }
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -209,7 +221,10 @@ fun WearSettingsScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(WearCardBg)
                             .border(1.dp, WearCardBorder, RoundedCornerShape(16.dp))
-                            .clickable { onToggleReminder(!state.reminderEnabled) }
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onToggleReminder(!state.reminderEnabled)
+                            }
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -254,6 +269,7 @@ fun WearSettingsScreen(
                                     .background(Color(0xFF13201C))
                                     .border(1.dp, WearCardBorder, CircleShape)
                                     .clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         onReminderMinutesChange((state.reminderMinutesBefore - 1).coerceIn(1, 180))
                                     },
                                 contentAlignment = Alignment.Center,
@@ -289,6 +305,7 @@ fun WearSettingsScreen(
                                     .background(Color(0xFF13201C))
                                     .border(1.dp, WearCardBorder, CircleShape)
                                     .clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         onReminderMinutesChange((state.reminderMinutesBefore + 1).coerceIn(1, 180))
                                     },
                                 contentAlignment = Alignment.Center,
@@ -319,20 +336,35 @@ fun WearSettingsScreen(
                     }
                 }
 
+                item(key = "credit") {
+                    Text(
+                        text = "Crafted with care by\nYusuf Sadurdeen",
+                        color = Color(0xFF91A09A),
+                        fontSize = 8.5.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                    )
+                }
+
                 item(key = "back") {
                     Spacer(modifier = Modifier.height(2.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(100.dp))
-                            .background(WearEmerald)
-                            .clickable(onClick = onBack)
+                            .background(WearGold)
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                onBack()
+                            }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "Done",
-                            color = Color(0xFF032219),
+                            color = Color(0xFF1E1608),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
