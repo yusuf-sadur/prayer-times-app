@@ -46,7 +46,7 @@ object AppUpdateChecker {
             }
             try {
                 val request = Request.Builder()
-                    .url("https://api.github.com/repos/$repo/releases/latest")
+                    .url("https://api.github.com/repos/$repo/releases?per_page=20")
                     .header("Accept", "application/vnd.github+json")
                     .header("User-Agent", "PrayerTimesApp/${BuildConfig.VERSION_NAME}")
                     .build()
@@ -59,35 +59,43 @@ object AppUpdateChecker {
                     }
                     val body = response.body?.string()
                         ?: return@withContext UpdateCheckResult.Error("Empty response")
-                    val root = json.parseToJsonElement(body).jsonObject
-                    val rawTag = root["tag_name"]?.jsonPrimitive?.content ?: return@withContext UpdateCheckResult.UpToDate
-                    val remoteVersion = rawTag.removePrefix("v").removePrefix("V").trim()
-                    val notes = root["body"]?.jsonPrimitive?.content?.trim().orEmpty()
+                    val allReleases = json.parseToJsonElement(body).jsonArray
 
-                    val assets = root["assets"]?.jsonArray.orEmpty()
-                    val phoneApkAsset = assets
-                        .map { it.jsonObject }
-                        .firstOrNull { asset ->
-                            val name = asset["name"]?.jsonPrimitive?.content.orEmpty().lowercase()
-                            name.endsWith(".apk") && !name.contains("wear")
-                        }
+                    val candidates = allReleases.mapNotNull { elem ->
+                        val obj = elem.jsonObject
+                        val isDraft = obj["draft"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
+                        val isPre = obj["prerelease"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
+                        if (isDraft || isPre) return@mapNotNull null
 
-                    if (phoneApkAsset == null) {
-                        return@withContext UpdateCheckResult.UpToDate
+                        val rawTag = obj["tag_name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                        val remoteVersion = rawTag.removePrefix("v").removePrefix("V").trim()
+                        val notes = obj["body"]?.jsonPrimitive?.content?.trim().orEmpty()
+                        val assets = obj["assets"]?.jsonArray.orEmpty()
+                        val phoneApkAsset = assets
+                            .map { it.jsonObject }
+                            .firstOrNull { asset ->
+                                val name = asset["name"]?.jsonPrimitive?.content.orEmpty().lowercase()
+                                name.endsWith(".apk") && !name.contains("wear")
+                            } ?: return@mapNotNull null
+
+                        val url = phoneApkAsset["browser_download_url"]?.jsonPrimitive?.content
+                            ?: return@mapNotNull null
+                        val apkName = phoneApkAsset["name"]?.jsonPrimitive?.content ?: "app-release.apk"
+                        ReleaseInfo(
+                            versionName = remoteVersion,
+                            notes = notes,
+                            apkDownloadUrl = url,
+                            apkName = apkName,
+                        )
                     }
 
-                    if (compareSemver(remoteVersion, BuildConfig.VERSION_NAME) > 0) {
-                        val url = phoneApkAsset["browser_download_url"]?.jsonPrimitive?.content
-                            ?: return@withContext UpdateCheckResult.Error("Missing APK download URL")
-                        val apkName = phoneApkAsset["name"]?.jsonPrimitive?.content ?: "app-release.apk"
-                        UpdateCheckResult.UpdateAvailable(
-                            ReleaseInfo(
-                                versionName = remoteVersion,
-                                notes = notes,
-                                apkDownloadUrl = url,
-                                apkName = apkName,
-                            ),
-                        )
+                    // Always pick the strictly highest semantic version among published releases
+                    val newest = candidates.maxWithOrNull { a, b ->
+                        compareSemver(a.versionName, b.versionName)
+                    } ?: return@withContext UpdateCheckResult.UpToDate
+
+                    if (compareSemver(newest.versionName, BuildConfig.VERSION_NAME) > 0) {
+                        UpdateCheckResult.UpdateAvailable(newest)
                     } else {
                         UpdateCheckResult.UpToDate
                     }
