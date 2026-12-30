@@ -101,7 +101,7 @@ object AppUpdateChecker {
         context: Context,
         release: ReleaseInfo,
         onProgress: (Int) -> Unit = {},
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             updatesDir.listFiles()?.forEach { it.delete() }
@@ -135,23 +135,30 @@ object AppUpdateChecker {
                 }
             }
 
-            withContext(Dispatchers.Main) {
+            val installed = withContext(Dispatchers.Main) {
                 launchInstaller(context, outFile)
             }
-            Result.success(Unit)
+            Result.success(installed)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    fun launchInstaller(context: Context, apkFile: File) {
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            val settingsIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(settingsIntent)
-            return
+    fun canInstallPackages(context: Context): Boolean =
+        context.packageManager.canRequestPackageInstalls()
+
+    fun openInstallPermissionSettings(context: Context) {
+        val settingsIntent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(settingsIntent)
+    }
+
+    fun launchInstaller(context: Context, apkFile: File): Boolean {
+        if (!canInstallPackages(context)) {
+            openInstallPermissionSettings(context)
+            return false
         }
         val uri = FileProvider.getUriForFile(
             context,
@@ -164,6 +171,7 @@ object AppUpdateChecker {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(installIntent)
+        return true
     }
 
     private fun compareSemver(a: String, b: String): Int {

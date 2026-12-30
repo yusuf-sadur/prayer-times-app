@@ -62,12 +62,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +125,44 @@ fun SettingsScreen(
     var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableIntStateOf(0) }
+    var awaitingInstallPermission by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Auto-resume download & install the instant the user grants "Install unknown apps" permission
+    DisposableEffect(lifecycleOwner, awaitingInstallPermission, availableRelease) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                awaitingInstallPermission &&
+                availableRelease != null &&
+                AppUpdateChecker.canInstallPackages(context)
+            ) {
+                val pending = availableRelease!!
+                awaitingInstallPermission = false
+                if (!isDownloadingUpdate) {
+                    scope.launch {
+                        isDownloadingUpdate = true
+                        downloadProgress = 0
+                        updateStatus = "Downloading v${pending.versionName}…"
+                        val result = AppUpdateChecker.downloadAndInstall(
+                            context = context,
+                            release = pending,
+                            onProgress = { pct ->
+                                downloadProgress = pct
+                                updateStatus = "Downloading v${pending.versionName}… $pct%"
+                            },
+                        )
+                        updateStatus = result.fold(
+                            onSuccess = { "Ready to install v${pending.versionName}" },
+                            onFailure = { "Download failed: ${it.message}" },
+                        )
+                        isDownloadingUpdate = false
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -665,23 +707,29 @@ fun SettingsScreen(
                             Button(
                                 onClick = {
                                     if (!isDownloadingUpdate) {
-                                        scope.launch {
-                                            isDownloadingUpdate = true
-                                            downloadProgress = 0
-                                            updateStatus = "Downloading v${pending.versionName}…"
-                                            val result = AppUpdateChecker.downloadAndInstall(
-                                                context = context,
-                                                release = pending,
-                                                onProgress = { pct ->
-                                                    downloadProgress = pct
-                                                    updateStatus = "Downloading v${pending.versionName}… $pct%"
-                                                },
-                                            )
-                                            updateStatus = result.fold(
-                                                onSuccess = { "Ready to install v${pending.versionName}" },
-                                                onFailure = { "Download failed: ${it.message}" },
-                                            )
-                                            isDownloadingUpdate = false
+                                        if (!AppUpdateChecker.canInstallPackages(context)) {
+                                            awaitingInstallPermission = true
+                                            updateStatus = "Allow installs from Prayer Times — update will resume automatically."
+                                            AppUpdateChecker.openInstallPermissionSettings(context)
+                                        } else {
+                                            scope.launch {
+                                                isDownloadingUpdate = true
+                                                downloadProgress = 0
+                                                updateStatus = "Downloading v${pending.versionName}…"
+                                                val result = AppUpdateChecker.downloadAndInstall(
+                                                    context = context,
+                                                    release = pending,
+                                                    onProgress = { pct ->
+                                                        downloadProgress = pct
+                                                        updateStatus = "Downloading v${pending.versionName}… $pct%"
+                                                    },
+                                                )
+                                                updateStatus = result.fold(
+                                                    onSuccess = { "Ready to install v${pending.versionName}" },
+                                                    onFailure = { "Download failed: ${it.message}" },
+                                                )
+                                                isDownloadingUpdate = false
+                                            }
                                         }
                                     }
                                 },
