@@ -106,10 +106,10 @@ class PrayerTileService : TileService() {
         deviceParams: DeviceParametersBuilders.DeviceParameters,
     ): LayoutElementBuilders.Layout {
         val emeraldHex = 0xFF34D399.toInt()
-        val emeraldTintHex = 0x2634D399.toInt()
-        val emeraldBorderHex = 0x6634D399.toInt()
         val goldHex = 0xFFE6C280.toInt()
-        val trackHex = 0xFF232F2B.toInt()
+        val emeraldTintHex = 0x2234D399.toInt()
+        val emeraldBorderHex = 0x5534D399.toInt()
+        val trackHex = 0xFF1F2B27.toInt()
 
         val today = PrayerTimeCalculator.currentDateInZone(window.currentPrayerStart, state.city)
         val hijri = HijriCalendarConverter.fromGregorian(today)
@@ -180,10 +180,10 @@ class PrayerTileService : TileService() {
             )
             .addContent(
                 LayoutElementBuilders.Text.Builder()
-                    .setText("in $compactRemaining")
+                    .setText("● ${window.nextPrayer.displayName.uppercase()} IN $compactRemaining")
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
-                            .setSize(sp(12f))
+                            .setSize(sp(11.5f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                             .setColor(argb(emeraldHex))
                             .build(),
@@ -357,6 +357,6 @@ class PrayerTileService : TileService() {
     }
 
     companion object {
-        private const val RESOURCES_VERSION = "3"
+        private const val RESOURCES_VERSION = "4"
     }
 }

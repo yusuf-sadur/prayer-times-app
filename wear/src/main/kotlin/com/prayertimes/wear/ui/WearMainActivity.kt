@@ -20,10 +20,12 @@ import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.MaterialTheme
 import com.prayertimes.wear.alarm.WearPrayerAlarmScheduler
 import com.prayertimes.wear.data.WearLocalStore
+import com.prayertimes.wear.qiblah.WearLocationAutoDetector
+import com.prayertimes.wear.qiblah.WearQiblahLocationHelper
 import com.prayertimes.wear.sync.WearPhoneBridge
 import kotlinx.coroutines.launch
 
-private enum class WearDestination { HOME, SETTINGS, QIBLAH }
+private enum class WearDestination { HOME, SETTINGS, QIBLAH, LOCATION_PICKER }
 
 class WearMainActivity : ComponentActivity() {
 
@@ -69,17 +71,74 @@ class WearMainActivity : ComponentActivity() {
                 destination = WearDestination.HOME
             }
 
+            val locPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions(),
+            ) { grants ->
+                if (grants.values.any { it }) {
+                    scope.launch {
+                        val cur = state ?: return@launch
+                        val detected = WearLocationAutoDetector.detectCity(applicationContext, cur.city)
+                        if (detected != null) {
+                            store.setCustomCityLocally(detected)
+                            WearPrayerAlarmScheduler.rescheduleAll(applicationContext)
+                            WearPhoneBridge.refreshWatchSurfaces(applicationContext)
+                        }
+                    }
+                }
+            }
+
             MaterialTheme {
                 val current = state
                 when {
-                    destination == WearDestination.SETTINGS && current != null -> WearSettingsScreen(
-                        state = current,
+                    destination == WearDestination.LOCATION_PICKER && current != null -> WearLocationPickerScreen(
+                        selectedCity = current.city,
                         onSelectCity = { cityId ->
                             scope.launch {
                                 store.selectCityLocally(cityId)
                                 WearPrayerAlarmScheduler.rescheduleAll(applicationContext)
                                 WearPhoneBridge.refreshWatchSurfaces(applicationContext)
-                                WearPhoneBridge.notifyCitySelected(applicationContext, cityId)
+                            }
+                        },
+                        onBack = { destination = WearDestination.SETTINGS },
+                    )
+                    destination == WearDestination.SETTINGS && current != null -> WearSettingsScreen(
+                        state = current,
+                        onToggleCompanionMode = { enabled ->
+                            scope.launch {
+                                store.setCompanionMode(enabled)
+                                if (enabled) {
+                                    WearPhoneBridge.requestSyncFromPhone(applicationContext)
+                                }
+                            }
+                        },
+                        onOpenLocationPicker = { destination = WearDestination.LOCATION_PICKER },
+                        onAutoDetectLocation = {
+                            if (WearQiblahLocationHelper.hasLocationPermission(applicationContext)) {
+                                scope.launch {
+                                    val detected = WearLocationAutoDetector.detectCity(applicationContext, current.city)
+                                    if (detected != null) {
+                                        store.setCustomCityLocally(detected)
+                                        WearPrayerAlarmScheduler.rescheduleAll(applicationContext)
+                                        WearPhoneBridge.refreshWatchSurfaces(applicationContext)
+                                    }
+                                }
+                            } else {
+                                locPermLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                    ),
+                                )
+                            }
+                        },
+                        onSelectCity = { cityId ->
+                            scope.launch {
+                                store.selectCityLocally(cityId)
+                                WearPrayerAlarmScheduler.rescheduleAll(applicationContext)
+                                WearPhoneBridge.refreshWatchSurfaces(applicationContext)
+                                if (current.companionMode) {
+                                    WearPhoneBridge.notifyCitySelected(applicationContext, cityId)
+                                }
                             }
                         },
                         onToggle24Hour = { enabled ->

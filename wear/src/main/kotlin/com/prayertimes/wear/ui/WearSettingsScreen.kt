@@ -40,6 +40,9 @@ import com.prayertimes.wear.data.WearCachedState
 @Composable
 fun WearSettingsScreen(
     state: WearCachedState,
+    onToggleCompanionMode: (Boolean) -> Unit,
+    onOpenLocationPicker: () -> Unit,
+    onAutoDetectLocation: () -> Unit,
     onSelectCity: (String) -> Unit,
     onToggle24Hour: (Boolean) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
@@ -80,11 +83,51 @@ fun WearSettingsScreen(
                     )
                 }
 
+                item(key = "companion_mode") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (state.companionMode) WearGold.copy(alpha = 0.14f) else WearCardBg)
+                            .border(
+                                1.dp,
+                                if (state.companionMode) WearGold.copy(alpha = 0.50f) else WearCardBorder,
+                                RoundedCornerShape(16.dp),
+                            )
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onToggleCompanionMode(!state.companionMode)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Phone companion",
+                                color = Color(0xFFF5F7F6),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (state.companionMode) "Auto-follows phone" else "Standalone watch",
+                                color = Color(0xFF91A09A),
+                                fontSize = 9.sp,
+                            )
+                        }
+                        Text(
+                            text = if (state.companionMode) "ON" else "OFF",
+                            color = if (state.companionMode) WearGold else Color(0xFF7B8E87),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
                 item(key = "loc_label") {
                     Text(
-                        text = "Location",
+                        text = if (state.companionMode) "Synced from phone" else "Location (Standalone)",
                         color = Color(0xFFEAF2EF),
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -92,47 +135,82 @@ fun WearSettingsScreen(
                     )
                 }
 
-                items(
-                    items = rememberCityList(state.city),
-                    key = { it.id },
-                ) { city ->
-                    val selected = city.id == state.city.id
+                item(key = "current_city") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) WearEmerald.copy(alpha = 0.20f) else WearCardBg)
-                            .border(
-                                1.dp,
-                                if (selected) WearEmerald.copy(alpha = 0.55f) else WearCardBorder,
-                                RoundedCornerShape(16.dp),
-                            )
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                onSelectCity(city.id)
+                            .background(WearCardBg)
+                            .border(1.dp, WearCardBorder, RoundedCornerShape(16.dp))
+                            .clickable(enabled = !state.companionMode) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                onOpenLocationPicker()
                             }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) WearEmerald else Color.Transparent)
-                                .border(1.5.dp, if (selected) WearEmerald else Color(0xFF5D7069), CircleShape),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = city.displayName,
-                                color = if (selected) Color.White else Color(0xFFD6E2DD),
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                text = "${state.city.displayName}, ${state.city.country}",
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = city.zoneId,
-                                color = Color(0xFF93A69F),
-                                fontSize = 9.sp,
+                                text = "${state.city.zoneId} · ${state.city.calculationMethod}",
+                                color = Color(0xFF91A09A),
+                                fontSize = 8.5.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        if (!state.companionMode) {
+                            Text("›", color = WearGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (!state.companionMode) {
+                    item(key = "auto_detect") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(WearGold.copy(alpha = 0.16f))
+                                .border(1.dp, WearGold.copy(alpha = 0.50f), RoundedCornerShape(100.dp))
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    onAutoDetectLocation()
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Auto-detect GPS",
+                                color = WearGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    item(key = "pick_loc_btn") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(WearCardBg)
+                                .border(1.dp, WearCardBorder, RoundedCornerShape(100.dp))
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    onOpenLocationPicker()
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Select location",
+                                color = Color(0xFFF5F7F6),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }

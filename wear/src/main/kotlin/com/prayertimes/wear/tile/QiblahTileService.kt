@@ -83,8 +83,8 @@ class QiblahTileService : TileService() {
         deviceParams: DeviceParametersBuilders.DeviceParameters,
     ): LayoutElementBuilders.Layout {
         val emeraldHex = 0xFF34D399.toInt()
-        val goldHex = 0xFFE5C17B.toInt()
-        val trackHex = 0xFF2E403A.toInt()
+        val goldHex = 0xFFE6C280.toInt()
+        val trackHex = 0xFF232F2B.toInt()
 
         val launchCompass = ModifiersBuilders.Clickable.Builder()
             .setId("open_qiblah_compass")
@@ -108,9 +108,9 @@ class QiblahTileService : TileService() {
             .setProgress(1f)
             .setStartAngle(-170f)
             .setEndAngle(170f)
-            .setStrokeWidth(dp(4f))
+            .setStrokeWidth(dp(5f))
             .setCircularProgressIndicatorColors(
-                ProgressIndicatorColors(argb(trackHex), argb(trackHex)),
+                ProgressIndicatorColors(argb(goldHex), argb(trackHex)),
             )
             .build()
 
@@ -119,22 +119,22 @@ class QiblahTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(argb(0x2634D399.toInt()))
+                            .setColor(argb(0x28E6C280.toInt()))
                             .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(100f)).build())
                             .build(),
                     )
                     .setBorder(
                         ModifiersBuilders.Border.Builder()
                             .setWidth(dp(1f))
-                            .setColor(argb(0x6634D399.toInt()))
+                            .setColor(argb(0x7AE6C280.toInt()))
                             .build(),
                     )
                     .setPadding(
                         ModifiersBuilders.Padding.Builder()
-                            .setStart(dp(14f))
-                            .setEnd(dp(14f))
-                            .setTop(dp(5f))
-                            .setBottom(dp(5f))
+                            .setStart(dp(15f))
+                            .setEnd(dp(15f))
+                            .setTop(dp(6f))
+                            .setBottom(dp(6f))
                             .build(),
                     )
                     .build(),
@@ -146,7 +146,7 @@ class QiblahTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(11f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(emeraldHex))
+                            .setColor(argb(goldHex))
                             .build(),
                     )
                     .setMaxLines(1)
@@ -159,7 +159,7 @@ class QiblahTileService : TileService() {
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(launchCompass).build())
             .addContent(
                 LayoutElementBuilders.Text.Builder()
-                    .setText("QIBLAH · ${locationLabel.uppercase()}")
+                    .setText("● QIBLAH · ${locationLabel.uppercase()}")
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(9.5f))
@@ -214,6 +214,6 @@ class QiblahTileService : TileService() {
     }
 
     companion object {
-        private const val RESOURCES_VERSION = "1"
+        private const val RESOURCES_VERSION = "2"
     }
 }
