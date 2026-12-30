@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Serene monochrome crescent moon + 4-point star for Wear OS dynamic complication tinting -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.6,3.1a9,9 0 1,0 8.3,12.5A7.2,7.2 0 0,1 12.6,3.1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M17.8,5.2l0.55,1.65 1.65,0.55 -1.65,0.55 -0.55,1.65 -0.55,-1.65 -1.65,-0.55 1.65,-0.55z" />
+</vector>

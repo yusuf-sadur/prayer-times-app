@@ -1,0 +1,10 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.prayertimes.core.**$$serializer { *; }
+-keepclassmembers class com.prayertimes.core.model.** { *** Companion; }
+-keep class * extends com.google.android.gms.wearable.WearableListenerService { *; }
+-keep class * extends androidx.wear.tiles.TileService { *; }
+-keep class androidx.wear.protolayout.** { *; }
+-keep class androidx.wear.tiles.** { *; }
+-keep class com.prayertimes.wear.tile.** { *; }
+-keep class * extends androidx.wear.watchface.complications.datasource.ComplicationDataSourceService { *; }
+-keep class * extends android.content.BroadcastReceiver { *; }

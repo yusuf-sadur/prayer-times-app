@@ -1,0 +1,229 @@
+package com.prayertimes.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prayertimes.app.ui.screens.HomeScreen
+import com.prayertimes.app.ui.screens.QiblahScreen
+import com.prayertimes.app.ui.screens.SettingsScreen
+import com.prayertimes.app.ui.state.MainViewModel
+import com.prayertimes.app.ui.theme.PrayerPalette
+import com.prayertimes.app.ui.theme.PrayerTimesTheme
+
+private enum class PhoneDestination(
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+) {
+    HOME("Home", Icons.Outlined.Home, Icons.Filled.Home),
+    QIBLAH("Qiblah", Icons.Outlined.Explore, Icons.Filled.Explore),
+    SETTINGS("Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels {
+        MainViewModel.Factory(applicationContext, (application as PrayerApp).container)
+    }
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Permission state reflected live in Settings */ }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        // Request POST_NOTIFICATIONS gracefully on first launch (Android 13+)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            var destination by rememberSaveable { mutableStateOf(PhoneDestination.HOME) }
+
+            BackHandler(enabled = destination != PhoneDestination.HOME) {
+                destination = PhoneDestination.HOME
+            }
+
+            PrayerTimesTheme(themeMode = state.themeMode) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = destination,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                        label = "root_nav",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { screen ->
+                        when (screen) {
+                            PhoneDestination.SETTINGS -> SettingsScreen(
+                                state = state,
+                                onBack = { destination = PhoneDestination.HOME },
+                                onSelectCity = viewModel::selectCity,
+                                onAutoDetectLocation = viewModel::detectAndSelectLocation,
+                                onThemeModeChange = viewModel::setThemeMode,
+                                onUse24HourChange = viewModel::setUse24Hour,
+                                onTogglePrayer = viewModel::togglePrayerNotification,
+                                onSoundUriChange = viewModel::setNotificationSoundUri,
+                                onVibrateChange = viewModel::setNotificationVibrate,
+                                onReminderEnabledChange = viewModel::setReminderEnabled,
+                                onReminderMinutesChange = viewModel::setReminderMinutes,
+                                onSyncNow = viewModel::syncAndVerifyNow,
+                            )
+                            PhoneDestination.QIBLAH -> QiblahScreen(
+                                selectedCity = state.city,
+                                onBack = { destination = PhoneDestination.HOME },
+                            )
+                            PhoneDestination.HOME -> HomeScreen(
+                                state = state,
+                                onTogglePrayerNotification = viewModel::togglePrayerNotification,
+                                onOpenQiblah = { destination = PhoneDestination.QIBLAH },
+                                onOpenSettings = { destination = PhoneDestination.SETTINGS },
+                                onDateAnchorRefresh = viewModel::refreshDateAnchor,
+                            )
+                        }
+                    }
+
+                    FloatingPrayerBottomBar(
+                        current = destination,
+                        onSelect = { destination = it },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingPrayerBottomBar(
+    current: PhoneDestination,
+    onSelect: (PhoneDestination) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
+    val palette = PrayerPalette.forTheme(isDark)
+    val barBg = if (isDark) Color(0xEE101916) else Color(0xF5FFFFFF)
+    val borderColor = if (isDark) Color(0xFF233730) else MaterialTheme.colorScheme.outlineVariant
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (isDark) 18.dp else 12.dp,
+                shape = RoundedCornerShape(100.dp),
+                ambientColor = palette.emerald.copy(alpha = 0.22f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.18f),
+            )
+            .clip(RoundedCornerShape(100.dp))
+            .background(barBg)
+            .border(1.dp, borderColor, RoundedCornerShape(100.dp))
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PhoneDestination.entries.forEach { dest ->
+            val selected = current == dest
+            val bgColor by animateColorAsState(
+                targetValue = if (selected) palette.emerald.copy(alpha = if (isDark) 0.20f else 0.15f) else Color.Transparent,
+                animationSpec = tween(200),
+                label = "nav_bg",
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) palette.emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = tween(200),
+                label = "nav_fg",
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(bgColor)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onSelect(dest) },
+                    )
+                    .padding(vertical = 7.dp, horizontal = 8.dp),
+            ) {
+                Icon(
+                    imageVector = if (selected) dest.selectedIcon else dest.icon,
+                    contentDescription = dest.label,
+                    tint = if (dest == PhoneDestination.QIBLAH && selected) palette.gold else contentColor,
+                    modifier = Modifier.size(21.dp),
+                )
+                Text(
+                    text = dest.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.2.sp,
+                    ),
+                    color = if (dest == PhoneDestination.QIBLAH && selected) palette.gold else contentColor,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
