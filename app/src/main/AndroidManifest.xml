@@ -54,17 +54,53 @@
             </intent-filter>
         </receiver>
 
-        <!-- Unified Flagship Home Screen Widget -->
+        <!-- Home Screen Widgets (4 options) -->
         <receiver
             android:name=".widget.FullDailyCardWidgetReceiver"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_full_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/full_daily_card_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NextPrayerPillWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pill_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/next_prayer_pill_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AllInOneStripWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/all_in_one_strip_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MinimalCountdownWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_focus_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/minimal_countdown_widget_info" />
         </receiver>
 
         <provider

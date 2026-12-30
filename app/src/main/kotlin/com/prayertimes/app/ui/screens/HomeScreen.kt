@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,6 +69,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,6 +83,7 @@ import com.prayertimes.app.ui.state.MainUiState
 import com.prayertimes.app.ui.state.PrayerRowUi
 import com.prayertimes.app.ui.theme.PrayerAtmosphere
 import com.prayertimes.app.ui.theme.PrayerPalette
+import com.prayertimes.app.ui.theme.liquidGlass
 import com.prayertimes.core.engine.PrayerTimeCalculator
 import com.prayertimes.core.model.PrayerType
 import com.prayertimes.core.model.PrayerWindowState
@@ -168,17 +172,37 @@ fun HomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        palette.emerald.copy(alpha = if (isDark) 0.09f else 0.06f),
-                        Color.Transparent,
-                        Color.Transparent,
-                    ),
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background),
     ) {
+        // Native Android RenderEffect blurred aurora backdrop visible through frosted glass cards
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(90.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(280.dp)
+                    .align(Alignment.TopStart)
+                    .padding(top = 10.dp)
+                    .clip(CircleShape)
+                    .background(palette.emerald.copy(alpha = if (isDark) 0.28f else 0.22f)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(240.dp)
+                    .align(Alignment.CenterEnd)
+                    .clip(CircleShape)
+                    .background(palette.gold.copy(alpha = if (isDark) 0.18f else 0.16f)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(260.dp)
+                    .align(Alignment.BottomStart)
+                    .clip(CircleShape)
+                    .background(palette.emeraldDeep.copy(alpha = if (isDark) 0.24f else 0.16f)),
+            )
+        }
         Scaffold(containerColor = Color.Transparent) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -337,9 +361,7 @@ private fun ArchitecturalHeroCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+            .liquidGlass(cornerRadius = 28.dp)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -413,78 +435,17 @@ private fun ArchitecturalHeroCard(
         }
 
         if (window != null) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             CelestialProgressDial(
                 window = window,
                 use24Hour = use24Hour,
                 palette = palette,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val currentStartStr = PrayerTimeCalculator.formatInstant(
-                window.currentPrayerStart,
-                window.city.zoneId,
-                use24Hour,
-            )
-            val nextTimeStr = PrayerTimeCalculator.formatInstant(
-                window.nextPrayerTime,
-                window.city.zoneId,
-                use24Hour,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "CURRENT",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "${window.currentPrayer.displayName}  $currentStartStr",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = palette.emerald,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(28.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    Text(
-                        text = "UPCOMING",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "${window.nextPrayer.displayName}  $nextTimeStr",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = palette.gold,
-                    )
-                }
-            }
         }
     }
 }
@@ -498,154 +459,161 @@ private fun CelestialProgressDial(
     val animatedProgress by animateFloatAsState(
         targetValue = window.progressFraction,
         animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
-        label = "dial_progress",
+        label = "linear_progress",
     )
     val countdownText = PrayerTimeCalculator.formatCountdown(window.remaining)
+    val currentStartStr = PrayerTimeCalculator.formatInstant(
+        window.currentPrayerStart,
+        window.city.zoneId,
+        use24Hour,
+    )
     val nextTimeText = PrayerTimeCalculator.formatInstant(
         window.nextPrayerTime,
         window.city.zoneId,
         use24Hour,
     )
 
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(230.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 11.dp.toPx()
-            val inset = strokeWidth + 10.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = arcSize.width / 2f
-            val startAngle = 140f
-            val totalSweep = 260f
-            val activeSweep = totalSweep * animatedProgress.coerceIn(0f, 1f)
-
-            // Delicate watchmaker radial tick marks outside the dial track
-            val tickCount = 36
-            val outerR = radius + strokeWidth * 0.95f
-            val innerR = radius + strokeWidth * 0.65f
-            for (i in 0..tickCount) {
-                val frac = i.toFloat() / tickCount
-                val angleDeg = startAngle + totalSweep * frac
-                val rad = Math.toRadians(angleDeg.toDouble())
-                val isMajor = i % 6 == 0
-                val rStart = if (isMajor) innerR - 1.5.dp.toPx() else innerR
-                drawLine(
-                    color = if (frac <= animatedProgress) palette.emerald.copy(alpha = 0.7f) else palette.dialTicks,
-                    start = Offset(
-                        center.x + (rStart * cos(rad)).toFloat(),
-                        center.y + (rStart * sin(rad)).toFloat(),
-                    ),
-                    end = Offset(
-                        center.x + (outerR * cos(rad)).toFloat(),
-                        center.y + (outerR * sin(rad)).toFloat(),
-                    ),
-                    strokeWidth = if (isMajor) 2.dp.toPx() else 1.2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            // High-visibility unfilled circular track so the full arc is always unmistakable
-            drawArc(
-                color = palette.dialTrack,
-                startAngle = startAngle,
-                sweepAngle = totalSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Eyebrow: glowing gold dot + "UP NEXT · ASR"
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(palette.gold),
             )
-
-            // Soft glow halo along filled portion
-            if (activeSweep > 0.5f) {
-                drawArc(
-                    color = palette.emerald.copy(alpha = 0.18f),
-                    startAngle = startAngle,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth * 1.7f, cap = StrokeCap.Round),
-                )
-                // Emerald-to-Gold gradient filled arc
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(palette.emeraldDeep, palette.emerald, palette.gold, palette.emeraldDeep),
-                        center = center,
-                    ),
-                    startAngle = startAngle,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                )
-            }
-
-            // Glowing indicator orb at current progress tip
-            val tipRad = Math.toRadians((startAngle + activeSweep).toDouble())
-            val cx = center.x + (radius * cos(tipRad)).toFloat()
-            val cy = center.y + (radius * sin(tipRad)).toFloat()
-            drawCircle(
-                color = palette.gold.copy(alpha = 0.35f),
-                radius = 9.5.dp.toPx(),
-                center = Offset(cx, cy),
-            )
-            drawCircle(
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = "${window.nextPrayer.displayName.uppercase()} IN",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
                 color = palette.gold,
-                radius = 5.dp.toPx(),
-                center = Offset(cx, cy),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 2.4.dp.toPx(),
-                center = Offset(cx, cy),
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(palette.emerald.copy(alpha = 0.12f))
-                    .border(1.dp, palette.borderGlow, RoundedCornerShape(100.dp))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(palette.emerald),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = window.currentPrayer.displayName.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.1.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = palette.emerald,
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Unboxed hero countdown with soft ambient glow — calm, effortless to read
+        Box(contentAlignment = Alignment.Center) {
             Text(
                 text = countdownText,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 37.sp,
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontSize = 46.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
-                    letterSpacing = 0.4.sp,
+                    letterSpacing = 1.sp,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Subtle, friendly status pill
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(100.dp))
+                .background(palette.emerald.copy(alpha = 0.12f))
+                .border(1.dp, palette.borderGlow, RoundedCornerShape(100.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
             Text(
-                text = "until ${window.nextPrayer.displayName} · $nextTimeText",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = FontWeight.Medium,
+                text = "${window.nextPrayer.displayName} at $nextTimeText  ·  ${window.currentPrayer.displayName} now",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum",
                 ),
+                color = palette.emerald,
+                maxLines = 1,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Sleek linear timeline with glowing gold endpoint orb
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val trackH = 6.dp.toPx()
+                val cy = size.height / 2f
+                val progress = animatedProgress.coerceIn(0f, 1f)
+                val fillW = (size.width * progress).coerceAtLeast(trackH)
+
+                // Visible unfilled track
+                drawRoundRect(
+                    color = palette.dialTrack,
+                    topLeft = Offset(0f, cy - trackH / 2f),
+                    size = Size(size.width, trackH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f, trackH / 2f),
+                )
+                // Emerald-to-Gold gradient fill
+                if (progress > 0f) {
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(palette.emeraldDeep, palette.emerald, palette.gold),
+                            startX = 0f,
+                            endX = fillW,
+                        ),
+                        topLeft = Offset(0f, cy - trackH / 2f),
+                        size = Size(fillW, trackH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f, trackH / 2f),
+                    )
+                }
+                // Glowing tip orb
+                val orbX = (size.width * progress).coerceIn(6.dp.toPx(), size.width - 6.dp.toPx())
+                drawCircle(
+                    color = palette.gold.copy(alpha = 0.32f),
+                    radius = 7.dp.toPx(),
+                    center = Offset(orbX, cy),
+                )
+                drawCircle(
+                    color = palette.gold,
+                    radius = 4.dp.toPx(),
+                    center = Offset(orbX, cy),
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 1.8.dp.toPx(),
+                    center = Offset(orbX, cy),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Crisp start & end timeline anchors
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${window.currentPrayer.displayName}  $currentStartStr",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "${window.nextPrayer.displayName}  $nextTimeText",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = palette.gold,
             )
         }
     }
@@ -660,9 +628,7 @@ private fun UnifiedTimetableCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
+            .liquidGlass(cornerRadius = 26.dp)
             .padding(vertical = 6.dp),
     ) {
         rows.forEachIndexed { index, row ->
@@ -690,6 +656,7 @@ private fun TimetableRow(
     palette: PrayerAtmosphere,
     onToggleNotification: () -> Unit,
 ) {
+    val view = LocalView.current
     val containerModifier = if (row.isActive) {
         Modifier
             .fillMaxWidth()
@@ -801,7 +768,13 @@ private fun TimetableRow(
             },
         )
         Spacer(modifier = Modifier.width(2.dp))
-        IconButton(onClick = onToggleNotification, modifier = Modifier.size(38.dp)) {
+        IconButton(
+            onClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onToggleNotification()
+            },
+            modifier = Modifier.size(38.dp),
+        ) {
             Icon(
                 imageVector = if (row.notificationEnabled) {
                     Icons.Outlined.NotificationsActive

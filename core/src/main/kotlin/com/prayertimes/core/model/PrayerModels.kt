@@ -99,7 +99,7 @@ object SupportedCities {
         longitude = 79.8612,
         sourceType = ScheduleSourceType.ACJU_PDF,
         sourceSlug = "01.-Colombo",
-        calculationMethod = "ACJU Zone 01 (Colombo · Gampaha · Kalutara)",
+        calculationMethod = "ACJU",
     )
 
     val VITEBSK = CityConfig(

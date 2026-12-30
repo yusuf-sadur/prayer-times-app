@@ -52,6 +52,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -161,22 +163,39 @@ private fun FloatingPrayerBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
+    val view = LocalView.current
     val palette = PrayerPalette.forTheme(isDark)
-    val barBg = if (isDark) Color(0xEE101916) else Color(0xF5FFFFFF)
-    val borderColor = if (isDark) Color(0xFF233730) else MaterialTheme.colorScheme.outlineVariant
+    val barBrush = if (isDark) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color(0xEB151D1B), Color(0xF5090D0C)),
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color(0xF7FFFFFF), Color(0xF2EEF3F1)),
+        )
+    }
+    val rimBrush = if (isDark) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.30f), Color(0xFF34D399).copy(alpha = 0.18f)),
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.White, Color(0xFF0E7C5B).copy(alpha = 0.16f)),
+        )
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = if (isDark) 18.dp else 12.dp,
+                elevation = if (isDark) 20.dp else 12.dp,
                 shape = RoundedCornerShape(100.dp),
-                ambientColor = palette.emerald.copy(alpha = 0.22f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.18f),
+                ambientColor = palette.emerald.copy(alpha = 0.26f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.70f else 0.18f),
             )
             .clip(RoundedCornerShape(100.dp))
-            .background(barBg)
-            .border(1.dp, borderColor, RoundedCornerShape(100.dp))
+            .background(barBrush)
+            .border(1.dp, rimBrush, RoundedCornerShape(100.dp))
             .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -184,12 +203,12 @@ private fun FloatingPrayerBottomBar(
         PhoneDestination.entries.forEach { dest ->
             val selected = current == dest
             val bgColor by animateColorAsState(
-                targetValue = if (selected) palette.emerald.copy(alpha = if (isDark) 0.20f else 0.15f) else Color.Transparent,
+                targetValue = if (selected) palette.gold.copy(alpha = if (isDark) 0.18f else 0.14f) else Color.Transparent,
                 animationSpec = tween(200),
                 label = "nav_bg",
             )
             val contentColor by animateColorAsState(
-                targetValue = if (selected) palette.emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = if (selected) palette.gold else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = tween(200),
                 label = "nav_fg",
             )
@@ -203,14 +222,19 @@ private fun FloatingPrayerBottomBar(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { onSelect(dest) },
+                        onClick = {
+                            if (!selected) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                onSelect(dest)
+                            }
+                        },
                     )
                     .padding(vertical = 7.dp, horizontal = 8.dp),
             ) {
                 Icon(
                     imageVector = if (selected) dest.selectedIcon else dest.icon,
                     contentDescription = dest.label,
-                    tint = if (dest == PhoneDestination.QIBLAH && selected) palette.gold else contentColor,
+                    tint = contentColor,
                     modifier = Modifier.size(21.dp),
                 )
                 Text(
@@ -220,7 +244,7 @@ private fun FloatingPrayerBottomBar(
                         fontSize = 11.sp,
                         letterSpacing = 0.2.sp,
                     ),
-                    color = if (dest == PhoneDestination.QIBLAH && selected) palette.gold else contentColor,
+                    color = contentColor,
                     maxLines = 1,
                 )
             }

@@ -7,7 +7,6 @@ import com.prayertimes.core.engine.HijriCalendarConverter
 import com.prayertimes.core.engine.PrayerTimeCalculator
 import com.prayertimes.core.model.HijriDateInfo
 import com.prayertimes.core.model.PrayerWindowState
-import com.prayertimes.core.model.SupportedCities
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -57,4 +56,11 @@ object WidgetDataProvider {
             themeMode = prefs.themeMode,
         )
     }
+
+    /**
+     * Reads the live preferences flow for reactive theme & 24-hour updates
+     * inside an already-active Glance session (prevents stale captured snapshots).
+     */
+    fun preferencesFlow(context: Context) =
+        (context.applicationContext as PrayerApp).container.preferencesRepository.preferences
 }

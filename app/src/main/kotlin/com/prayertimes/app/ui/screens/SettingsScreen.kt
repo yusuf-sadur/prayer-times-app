@@ -12,9 +12,11 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,8 +33,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.MyLocation
@@ -67,15 +72,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.prayertimes.app.BuildConfig
 import com.prayertimes.app.data.local.ThemeMode
 import com.prayertimes.app.qiblah.QiblahLocationHelper
 import com.prayertimes.app.ui.state.MainUiState
+import com.prayertimes.app.ui.theme.PrayerPalette
 import com.prayertimes.app.ui.theme.prayerSwitchColors
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.prayertimes.app.update.AppUpdateChecker
 import com.prayertimes.app.update.ReleaseInfo
 import com.prayertimes.app.update.UpdateCheckResult
@@ -100,6 +111,7 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     var permCheckNonce by remember { mutableIntStateOf(0) }
     var showReminderDialog by remember { mutableStateOf(false) }
@@ -303,6 +315,8 @@ fun SettingsScreen(
             }
 
             item {
+                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
+                val palette = PrayerPalette.forTheme(isDark)
                 SectionLabel("Appearance")
                 Surface(
                     shape = RoundedCornerShape(22.dp),
@@ -311,31 +325,90 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp)),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.titleSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(vertical = 14.dp, horizontal = 16.dp)) {
+                        Text(
+                            text = "Theme",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        // Modern icon-tile theme selector matching the Warm Sand & OLED Frosted Glass aesthetic
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             ThemeMode.entries.forEach { mode ->
-                                FilterChip(
-                                    selected = state.themeMode == mode,
-                                    onClick = { onThemeModeChange(mode) },
-                                    label = { Text(mode.label, maxLines = 1) },
-                                )
+                                val selected = state.themeMode == mode
+                                val modeIcon = when (mode) {
+                                    ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                    ThemeMode.DARK -> Icons.Outlined.DarkMode
+                                    ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            if (selected) palette.gold.copy(alpha = if (isDark) 0.18f else 0.14f)
+                                            else MaterialTheme.colorScheme.surfaceContainer,
+                                        )
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) palette.gold.copy(alpha = 0.72f)
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = RoundedCornerShape(16.dp),
+                                        )
+                                        .clickable {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            onThemeModeChange(mode)
+                                        }
+                                        .padding(vertical = 12.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = modeIcon,
+                                        contentDescription = mode.label,
+                                        tint = if (selected) palette.gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (selected) palette.gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(vertical = 14.dp),
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                "24-hour time format",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "24-hour clock",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (state.use24Hour) "Example: 17:45" else "Example: 5:45 PM",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Switch(
                                 checked = state.use24Hour,
-                                onCheckedChange = onUse24HourChange,
+                                onCheckedChange = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    onUse24HourChange(it)
+                                },
                                 colors = prayerSwitchColors(),
                             )
                         }
@@ -370,7 +443,10 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = state.preferences.notifications.isEnabled(type),
-                                    onCheckedChange = { onTogglePrayer(type, it) },
+                                    onCheckedChange = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        onTogglePrayer(type, it)
+                                    },
                                     colors = prayerSwitchColors(),
                                 )
                             }
@@ -391,7 +467,10 @@ fun SettingsScreen(
                             }
                             Switch(
                                 checked = state.preferences.notifications.reminderEnabled,
-                                onCheckedChange = onReminderEnabledChange,
+                                onCheckedChange = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    onReminderEnabledChange(it)
+                                },
                                 colors = prayerSwitchColors(),
                             )
                         }
@@ -464,7 +543,10 @@ fun SettingsScreen(
                             )
                             Switch(
                                 checked = state.preferences.notifications.vibrate,
-                                onCheckedChange = onVibrateChange,
+                                onCheckedChange = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    onVibrateChange(it)
+                                },
                                 colors = prayerSwitchColors(),
                             )
                         }
@@ -556,11 +638,29 @@ fun SettingsScreen(
                         val pending = availableRelease
                         if (pending != null) {
                             if (pending.notes.isNotBlank()) {
-                                Text(
-                                    text = pending.notes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "WHAT'S NEW IN v${pending.versionName}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    Text(
+                                        text = pending.notes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                             Button(
                                 onClick = {

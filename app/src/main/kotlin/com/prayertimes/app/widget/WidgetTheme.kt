@@ -34,27 +34,27 @@ object WidgetTheme {
         return if (dark) {
             val emerald = Color(0xFF34D399)
             WidgetPalette(
-                background = ColorProvider(Color(0xFF060908)),
-                surface = ColorProvider(Color(0xFF0E1513)),
-                activeSurface = ColorProvider(emerald.copy(alpha = 0.20f)),
-                onSurface = ColorProvider(Color(0xFFF2F6F4)),
-                muted = ColorProvider(Color(0xFF93A69F)),
+                background = ColorProvider(Color(0xFF000000)),
+                surface = ColorProvider(Color(0xFF0D1211)),
+                activeSurface = ColorProvider(emerald.copy(alpha = 0.18f)),
+                onSurface = ColorProvider(Color(0xFFF5F7F6)),
+                muted = ColorProvider(Color(0xFF91A09A)),
                 emerald = ColorProvider(emerald),
-                gold = ColorProvider(Color(0xFFE5C17B)),
-                track = ColorProvider(Color(0xFF2E403A)),
+                gold = ColorProvider(Color(0xFFE6C280)),
+                track = ColorProvider(Color(0xFF232F2B)),
                 emeraldColor = emerald,
             )
         } else {
-            val emerald = Color(0xFF0F6E56)
+            val emerald = Color(0xFF0E7C5B)
             WidgetPalette(
-                background = ColorProvider(Color(0xFFF5F3EE)),
+                background = ColorProvider(Color(0xFFF2F5F4)),
                 surface = ColorProvider(Color(0xFFFFFFFF)),
-                activeSurface = ColorProvider(emerald.copy(alpha = 0.14f)),
-                onSurface = ColorProvider(Color(0xFF101A17)),
-                muted = ColorProvider(Color(0xFF556660)),
+                activeSurface = ColorProvider(emerald.copy(alpha = 0.13f)),
+                onSurface = ColorProvider(Color(0xFF0D1412)),
+                muted = ColorProvider(Color(0xFF52635D)),
                 emerald = ColorProvider(emerald),
-                gold = ColorProvider(Color(0xFF9A6B16)),
-                track = ColorProvider(Color(0xFFCBD6D1)),
+                gold = ColorProvider(Color(0xFFB07D2B)),
+                track = ColorProvider(Color(0xFFD5DFDC)),
                 emeraldColor = emerald,
             )
         }
