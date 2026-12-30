@@ -89,8 +89,10 @@ import com.prayertimes.app.qiblah.QiblahLocationHelper
 import com.prayertimes.app.ui.state.MainUiState
 import com.prayertimes.app.ui.theme.PrayerPalette
 import com.prayertimes.app.ui.theme.prayerSwitchColors
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.window.Dialog
 import com.prayertimes.app.update.AppUpdateChecker
 import com.prayertimes.app.update.ReleaseInfo
 import com.prayertimes.app.update.UpdateCheckResult
@@ -386,25 +388,51 @@ fun SettingsScreen(
                                     ThemeMode.DARK -> Icons.Outlined.DarkMode
                                     ThemeMode.LIGHT -> Icons.Outlined.LightMode
                                 }
+                                val glassFill = if (selected) {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            palette.gold.copy(alpha = if (isDark) 0.24f else 0.18f),
+                                            palette.gold.copy(alpha = if (isDark) 0.10f else 0.08f),
+                                        ),
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.90f),
+                                            if (isDark) Color.White.copy(alpha = 0.03f) else Color(0xFFF0F4F2).copy(alpha = 0.72f),
+                                        ),
+                                    )
+                                }
+                                val glassRim = if (selected) {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            palette.gold.copy(alpha = 0.85f),
+                                            palette.gold.copy(alpha = 0.35f),
+                                        ),
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            if (isDark) Color.White.copy(alpha = 0.22f) else Color.White,
+                                            if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF0E7C5B).copy(alpha = 0.12f),
+                                        ),
+                                    )
+                                }
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(
-                                            if (selected) palette.gold.copy(alpha = if (isDark) 0.18f else 0.14f)
-                                            else MaterialTheme.colorScheme.surfaceContainer,
-                                        )
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(glassFill)
                                         .border(
                                             width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) palette.gold.copy(alpha = 0.72f)
-                                            else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = RoundedCornerShape(16.dp),
+                                            brush = glassRim,
+                                            shape = RoundedCornerShape(18.dp),
                                         )
                                         .clickable {
                                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                             onThemeModeChange(mode)
                                         }
-                                        .padding(vertical = 12.dp, horizontal = 6.dp),
+                                        .padding(vertical = 13.dp, horizontal = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
@@ -666,7 +694,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Prayer Times v${BuildConfig.VERSION_NAME}",
+                                    text = "Prayer Companion v${BuildConfig.VERSION_NAME}",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
@@ -709,7 +737,7 @@ fun SettingsScreen(
                                     if (!isDownloadingUpdate) {
                                         if (!AppUpdateChecker.canInstallPackages(context)) {
                                             awaitingInstallPermission = true
-                                            updateStatus = "Allow installs from Prayer Times — update will resume automatically."
+                                            updateStatus = "Allow installs from Prayer Companion — update will resume automatically."
                                             AppUpdateChecker.openInstallPermissionSettings(context)
                                         } else {
                                             scope.launch {
@@ -858,63 +886,195 @@ private fun ReminderMinutesDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
+    val view = LocalView.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
+    val palette = PrayerPalette.forTheme(isDark)
     val presets = listOf(5, 10, 15, 20, 30, 45, 60)
     var inputText by remember(currentMinutes) { mutableStateOf(currentMinutes.toString()) }
     val parsed = inputText.trim().toIntOrNull()
     val isValid = parsed != null && parsed in 1..180
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Reminder lead time") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Choose how many minutes before each enabled prayer to remind you (1–180).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+    val cardFill = if (isDark) {
+        Brush.verticalGradient(listOf(Color(0xF017201E), Color(0xF50B0F0E)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5F1F5F3)))
+    }
+    val cardRim = Brush.verticalGradient(
+        listOf(
+            if (isDark) Color.White.copy(alpha = 0.28f) else Color.White,
+            palette.gold.copy(alpha = 0.28f),
+        ),
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(cardFill)
+                .border(1.dp, cardRim, RoundedCornerShape(28.dp))
+                .padding(horizontal = 22.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "REMINDER LEAD TIME",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                ),
+                color = palette.gold,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Minutes before each enabled prayer",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Hero readout + tactile − / + stepper buttons
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            val next = ((parsed ?: currentMinutes) - 1).coerceIn(1, 180)
+                            inputText = next.toString()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    presets.forEach { preset ->
-                        FilterChip(
-                            selected = parsed == preset,
-                            onClick = { inputText = preset.toString() },
-                            label = { Text("${preset}m") },
+                    Text("−", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${parsed ?: "--"}",
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = palette.gold,
+                    )
+                    Text(
+                        text = "minutes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            val next = ((parsed ?: currentMinutes) + 1).coerceIn(1, 180)
+                            inputText = next.toString()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Clean rounded preset pills with haptic feedback
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                presets.forEach { preset ->
+                    val selected = parsed == preset
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(
+                                if (selected) palette.gold.copy(alpha = if (isDark) 0.22f else 0.18f)
+                                else MaterialTheme.colorScheme.surfaceContainer,
+                            )
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) palette.gold.copy(alpha = 0.80f)
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(100.dp),
+                            )
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                inputText = preset.toString()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "${preset}m",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = if (selected) palette.gold else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { raw ->
-                        if (raw.length <= 3 && raw.all { it.isDigit() }) {
-                            inputText = raw
-                        }
-                    },
-                    label = { Text("Minutes before prayer") },
-                    singleLine = true,
-                    isError = inputText.isNotEmpty() && !isValid,
-                    supportingText = if (inputText.isNotEmpty() && !isValid) {
-                        { Text("Enter a number between 1 and 180") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = isValid,
-                onClick = { if (parsed != null) onConfirm(parsed) },
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = inputText,
+                onValueChange = { raw ->
+                    if (raw.length <= 3 && raw.all { it.isDigit() }) {
+                        inputText = raw
+                    }
+                },
+                label = { Text("Custom minutes (1–180)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                isError = inputText.isNotEmpty() && !isValid,
+                supportingText = if (inputText.isNotEmpty() && !isValid) {
+                    { Text("Enter a number between 1 and 180") }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Save")
+                OutlinedButton(
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    enabled = isValid,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        if (parsed != null) onConfirm(parsed)
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Save")
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

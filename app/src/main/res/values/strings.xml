@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Prayer Times</string>
+    <string name="app_name">Prayer Companion</string>
     <string name="widget_full_label">Daily Card</string>
     <string name="widget_full_desc">Next prayer with live countdown, Arabic Hijri date, and all 6 daily times.</string>
     <string name="widget_pill_label">Next Prayer Pill</string>

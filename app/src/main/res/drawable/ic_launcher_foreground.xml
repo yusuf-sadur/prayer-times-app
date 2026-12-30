@@ -1,14 +1,33 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Full-scale centered Emerald Jade crescent moon inside adaptive icon safe zone -->
+    <!-- Minimal Warm Sand watchmaker halo ring inside adaptive safe zone -->
     <path
-        android:fillColor="#FF34D399"
-        android:pathData="M54.40,24.00 A30,30 0 1,0 83.35,60.19 A24,24 0 0,1 54.40,24.00 Z" />
-    <!-- Subtle Champagne Gold 4-point star -->
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23"
+        android:strokeWidth="1.2"
+        android:strokeColor="#55E6C280"
+        android:fillColor="#00000000" />
+
+    <!-- Luminous Emerald-to-Warm-Sand crescent moon -->
+    <path android:pathData="M53.5,31 A23,23 0 1,0 75.5,58.8 A18.2,18.2 0 0,1 53.5,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="32"
+                android:endX="74"
+                android:endY="74"
+                android:startColor="#FF34D399"
+                android:centerColor="#FF6EE7B7"
+                android:endColor="#FFE6C280" />
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp Warm Sand 4-point star -->
     <path
-        android:fillColor="#FFE5C17B"
-        android:pathData="M71,33.5 L72.4,38.1 L77,39.5 L72.4,40.9 L71,45.5 L69.6,40.9 L65,39.5 L69.6,38.1 Z" />
+        android:fillColor="#FFE6C280"
+        android:pathData="M65.5,37.5 L67.1,42.3 L72,43.9 L67.1,45.5 L65.5,50.3 L63.9,45.5 L59,43.9 L63.9,42.3 Z" />
 </vector>

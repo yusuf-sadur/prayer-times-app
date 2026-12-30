@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Prayer Times</string>
-    <string name="tile_label">Prayer Times</string>
+    <string name="app_name">Prayer Companion</string>
+    <string name="tile_label">Prayer Companion</string>
     <string name="qiblah_tile_label">Qiblah</string>
     <string name="complication_label">Next Prayer</string>
 </resources>
