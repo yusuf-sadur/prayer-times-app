@@ -93,7 +93,13 @@ fun WearLocationPickerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (isCurrent) WearGold.copy(alpha = 0.16f) else wearGlassFillBrush())
+                                .background(
+                                    if (isCurrent) {
+                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                            listOf(WearGold.copy(alpha = 0.20f), WearGold.copy(alpha = 0.12f)),
+                                        )
+                                    } else wearGlassFillBrush(),
+                                )
                                 .border(
                                     1.dp,
                                     if (isCurrent) WearGold.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f),
@@ -150,7 +156,13 @@ fun WearLocationPickerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) WearEmerald.copy(alpha = 0.18f) else wearGlassFillBrush())
+                                .background(
+                                    if (selected) {
+                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                            listOf(WearEmerald.copy(alpha = 0.22f), WearEmerald.copy(alpha = 0.12f)),
+                                        )
+                                    } else wearGlassFillBrush(),
+                                )
                                 .border(
                                     1.dp,
                                     if (selected) WearEmerald.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f),
