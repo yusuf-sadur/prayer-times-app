@@ -6,18 +6,10 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
-      publish_release:
-        description: 'Create or update a GitHub Release with the signed APKs'
-        type: boolean
-        default: false
-      tag_name:
-        description: 'Release tag (e.g. v1.2.1), required if publish_release is true'
+      tag:
+        description: 'Release tag (e.g. v1.2.1)'
+        required: true
         type: string
-        default: ''
-      release_title:
-        description: 'Optional release title (defaults to Prayer Companion <tag>)'
-        type: string
-        default: ''
 
 permissions:
   contents: write
@@ -33,6 +25,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -48,28 +42,46 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run core unit tests
-        run: ./gradlew :core:test
-
-      - name: Build signed release APKs
+      - name: Configure matching Android signing keystore
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :wear:assembleRelease
-
-      - name: Verify release APK signatures
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 secret is not configured"
+            exit 1
+          fi
+          mkdir -p keystore
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > keystore/ci-release.keystore
+          chmod 600 keystore/ci-release.keystore
+          keytool -list -v -keystore keystore/ci-release.keystore -storepass android \
+            | grep -qi "D0:A6:A1:BE:FF:93:44:35:F8:BF:FB:BC:EE:6C:F8:34:53:C2:FB:4B:89:A7:52:3F:0A:A7:98:2C:33:FF:03:C2" || {
+            echo "::error::Decoded keystore SHA-256 fingerprint mismatch"
+            exit 1
+          }
+          cat <<'EOF' > keystore.properties
+          storeFile=keystore/ci-release.keystore
+          storePassword=android
+          keyAlias=androiddebugkey
+          keyPassword=android
+          githubRepo=yusuf-sadur/prayer-times-app
+          EOF
+
+      - name: Run core unit tests and build release APKs
+        run: ./gradlew --no-daemon :core:test :app:assembleRelease :wear:assembleRelease
+
+      - name: Verify APK signing certificates
+        run: |
+          EXPECTED_SHA256="d0a6a1beff934435f8bffbbcee6cf83453c2fb4b89a7523f0aa7982c33ff03c2"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           for apk in app/build/outputs/apk/release/app-release.apk wear/build/outputs/apk/release/wear-release.apk; do
             test -f "$apk"
-            CERT_OUT="$("$APKSIGNER" verify --print-certs "$apk")"
-            echo "Verified $apk"
-            if echo "$CERT_OUT" | grep -qi "Android Debug"; then
-              echo "ERROR: $apk was signed with the debug keystore instead of the release keystore!" >&2
+            echo "Verifying $apk"
+            cert_out="$("$APKSIGNER" verify --print-certs "$apk")"
+            echo "$cert_out"
+            echo "$cert_out" | grep -qi "$EXPECTED_SHA256" || {
+              echo "::error::Signing certificate mismatch for $apk"
               exit 1
-            fi
+            }
           done
 
       - name: Upload release APKs as artifacts
@@ -82,28 +94,23 @@ jobs:
             wear/build/outputs/apk/release/wear-release.apk
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_TAG: ${{ inputs.tag_name }}
-          INPUT_TITLE: ${{ inputs.release_title }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            TAG="$GITHUB_REF_NAME"
-          else
-            TAG="$INPUT_TAG"
-          fi
-          if [[ -z "$TAG" ]]; then
-            echo "ERROR: tag_name is required when publish_release is true." >&2
-            exit 1
-          fi
-          TITLE="${INPUT_TITLE:-Prayer Companion ${TAG}}"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          NOTES=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG" || true)
           APKS=(
             "app/build/outputs/apk/release/app-release.apk"
             "wear/build/outputs/apk/release/wear-release.apk"
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${APKS[@]}" --clobber
+          elif [ -n "$NOTES" ]; then
+            gh release create "$TAG" "${APKS[@]}" --title "Prayer Companion $TAG" --notes "$NOTES"
           else
-            gh release create "$TAG" "${APKS[@]}" --title "$TITLE" --generate-notes
+            gh release create "$TAG" "${APKS[@]}" --title "Prayer Companion $TAG" --generate-notes
           fi
+
+      - name: Clean up temporary signing files
+        if: always()
+        run: rm -rf keystore/ci-release.keystore keystore.properties

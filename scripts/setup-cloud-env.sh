@@ -160,42 +160,7 @@ if (( WRITE_LOCAL_PROPS == 1 )); then
   echo "Wrote local.properties pointing to $ANDROID_HOME"
 fi
 
-# 5. Optional release signing from environment secrets
-escape_prop() {
-  local val="$1"
-  val="${val//\\/\\\\}"
-  val="${val//$'\n'/\\n}"
-  val="${val//$'\r'/\\r}"
-  printf '%s' "$val"
-}
-
-KEYSTORE_PATH="$REPO_ROOT/keystore/prayer-times-release.jks"
-if [[ -n "${RELEASE_KEYSTORE_BASE64:-}" ]]; then
-  mkdir -p "$REPO_ROOT/keystore"
-  printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
-  chmod 600 "$KEYSTORE_PATH"
-  echo "Decoded RELEASE_KEYSTORE_BASE64 to keystore/prayer-times-release.jks (chmod 600)."
-fi
-
-if [[ -f "$KEYSTORE_PATH" ]] \
-  && [[ -n "${RELEASE_STORE_PASSWORD:-}" ]] \
-  && [[ -n "${RELEASE_KEY_ALIAS:-}" ]] \
-  && [[ -n "${RELEASE_KEY_PASSWORD:-}" ]]; then
-  {
-    printf 'storeFile=keystore/prayer-times-release.jks\n'
-    printf 'storePassword=%s\n' "$(escape_prop "$RELEASE_STORE_PASSWORD")"
-    printf 'keyAlias=%s\n' "$(escape_prop "$RELEASE_KEY_ALIAS")"
-    printf 'keyPassword=%s\n' "$(escape_prop "$RELEASE_KEY_PASSWORD")"
-    printf 'githubRepo=%s\n' "$(escape_prop "${GITHUB_REPO:-yusuf-sadur/prayer-times-app}")"
-  } > "$REPO_ROOT/keystore.properties"
-  chmod 600 "$REPO_ROOT/keystore.properties"
-  echo "Wrote keystore.properties from environment secrets (chmod 600)."
-else
-  echo "Note: Release signing secrets not fully set; debug builds work out of the box."
-  echo "      To enable signed release builds, set: RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD"
-fi
-
-# 6. Persist environment exports in ~/.bashrc (idempotent)
+# 5. Persist environment exports in ~/.bashrc (idempotent)
 BASHRC="$HOME/.bashrc"
 MARKER_BEGIN="# >>> prayer-times-android-env >>>"
 MARKER_END="# <<< prayer-times-android-env <<<"
@@ -215,7 +180,7 @@ EOF
   echo "Appended Android/JDK environment variables to $BASHRC"
 fi
 
-# 7. Optional Gradle cache warm-up
+# 6. Optional Gradle cache warm-up
 if (( WARM == 1 )); then
   echo "Pre-warming Gradle caches..."
   (cd "$REPO_ROOT" && ./gradlew :core:test :app:assembleDebug :wear:assembleDebug --no-daemon)

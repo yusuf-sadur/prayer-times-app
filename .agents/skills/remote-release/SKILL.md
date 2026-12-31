@@ -12,6 +12,12 @@ description: >-
 Use this procedure to ship changes to the user's phone and watch via GitHub
 Releases without any PC, USB cable, or local signing keystore.
 
+> **Signing invariant:** ALL releases MUST stay signed with certificate SHA-256
+> `D0:A6:A1:BE:FF:93:44:35:F8:BF:FB:BC:EE:6C:F8:34:53:C2:FB:4B:89:A7:52:3F:0A:A7:98:2C:33:FF:03:C2`
+> via the `DEBUG_KEYSTORE_BASE64` GitHub Actions secret (matching
+> `Kinetix-Fitness-App` and `Prayer Companion` `v1.0.0`–`v1.2.0` on existing
+> family devices), so every OTA update installs in-place without uninstalling.
+
 ## Steps
 
 1. **Verify tests and debug builds locally in the cloud VM**:
@@ -37,7 +43,7 @@ Releases without any PC, USB cable, or local signing keystore.
    ```bash
    git tag v<versionName> && git push origin v<versionName>
    ```
-   This triggers `.github/workflows/release.yml`, which runs `:core:test`, builds signed `app-release.apk` and `wear-release.apk` from repository secrets, verifies neither APK is debug-signed, and publishes GitHub Release `v<versionName>`.
+   This triggers `.github/workflows/release.yml`, which decodes `DEBUG_KEYSTORE_BASE64`, verifies its SHA-256 matches `D0:A6:A1:BE:FF:93:44:35:F8:BF:FB:BC:EE:6C:F8:34:53:C2:FB:4B:89:A7:52:3F:0A:A7:98:2C:33:FF:03:C2`, writes a temporary `keystore.properties`, runs `:core:test :app:assembleRelease :wear:assembleRelease`, verifies both APK signing certificates with `apksigner`, publishes GitHub Release `v<versionName>`, and cleans up the temporary signing files.
 
 5. **Watch the workflow to completion**:
    ```bash
@@ -53,5 +59,5 @@ Releases without any PC, USB cable, or local signing keystore.
      ```
 
 7. **Notify the user**:
-   - Confirm that `v<versionName>` is live and ready to install on their phone via **Prayer Companion → Settings → Check for updates**.
+   - Confirm that `v<versionName>` is live and ready to install in-place on their phone via **Prayer Companion → Settings → Check for updates** (no uninstall required).
    - If watch changes were included, mention that `wear-release.apk` is also attached to the GitHub Release page.
