@@ -415,15 +415,26 @@ fun WearSettingsScreen(
                 }
 
                 item(key = "credit") {
-                    Text(
-                        text = "Crafted with care by\nYusuf Sadurdeen",
-                        color = Color(0xFF91A09A),
-                        fontSize = 8.5.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Crafted with care by\nYusuf Sadurdeen",
+                            color = Color(0xFF91A09A),
+                            fontSize = 8.5.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "github.com/yusuf-sadur/prayer-times-app",
+                            color = WearEmerald.copy(alpha = 0.85f),
+                            fontSize = 7.5.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
                 }
 
                 item(key = "back") {
