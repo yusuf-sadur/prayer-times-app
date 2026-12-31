@@ -125,13 +125,21 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 echo "Using ANDROID_HOME=$ANDROID_HOME"
 
 # 3. SDK Packages & Licenses
-echo "Accepting Android SDK licenses and installing required packages..."
-yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-"$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-  "platform-tools" \
-  "platforms;android-36" \
-  "platforms;android-35" \
-  "build-tools;36.0.0"
+MISSING_PACKAGES=()
+[[ -d "$ANDROID_HOME/platform-tools" ]] || MISSING_PACKAGES+=("platform-tools")
+[[ -d "$ANDROID_HOME/platforms/android-36" ]] || MISSING_PACKAGES+=("platforms;android-36")
+[[ -d "$ANDROID_HOME/platforms/android-35" ]] || MISSING_PACKAGES+=("platforms;android-35")
+[[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || MISSING_PACKAGES+=("build-tools;36.0.0")
+
+if (( ${#MISSING_PACKAGES[@]} > 0 )) || [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+  echo "Accepting Android SDK licenses and installing missing packages..."
+  yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+  if (( ${#MISSING_PACKAGES[@]} > 0 )); then
+    "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "${MISSING_PACKAGES[@]}"
+  fi
+else
+  echo "Required Android SDK packages and licenses already installed."
+fi
 
 # 4. local.properties
 LOCAL_PROPS="$REPO_ROOT/local.properties"
@@ -191,6 +199,9 @@ fi
 BASHRC="$HOME/.bashrc"
 MARKER_BEGIN="# >>> prayer-times-android-env >>>"
 MARKER_END="# <<< prayer-times-android-env <<<"
+if [[ -f "$BASHRC" ]]; then
+  sed -i '/case \$- in/,/esac/d' "$BASHRC" 2>/dev/null || true
+fi
 if [[ ! -f "$BASHRC" ]] || ! grep -qF "$MARKER_BEGIN" "$BASHRC"; then
   cat >> "$BASHRC" <<EOF
 
