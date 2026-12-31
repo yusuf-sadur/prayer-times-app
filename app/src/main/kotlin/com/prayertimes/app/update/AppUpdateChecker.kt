@@ -2,6 +2,7 @@ package com.prayertimes.app.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -24,6 +25,7 @@ data class ReleaseInfo(
     val notes: String,
     val apkDownloadUrl: String,
     val apkName: String,
+    val apkSizeBytes: Long = 0L,
 )
 
 sealed interface UpdateCheckResult {
@@ -39,6 +41,43 @@ object AppUpdateChecker {
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)
         .build()
+
+    private fun updatesDir(context: Context): File =
+        File(context.cacheDir, "updates")
+
+    private fun cachedApkFile(context: Context, release: ReleaseInfo): File =
+        File(updatesDir(context), UpdateVersionPolicy.cachedApkFileName(release.versionName))
+
+    private fun isValidCachedApk(context: Context, file: File, release: ReleaseInfo): Boolean {
+        if (!file.isFile || file.length() <= 0L) return false
+        if (release.apkSizeBytes > 0L && file.length() != release.apkSizeBytes) return false
+        val pkgInfo = runCatching {
+            context.packageManager.getPackageArchiveInfo(
+                file.absolutePath,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        }.getOrNull() ?: return false
+        return pkgInfo.packageName == context.packageName &&
+            pkgInfo.longVersionCode > BuildConfig.VERSION_CODE.toLong()
+    }
+
+    suspend fun findDownloadedApk(context: Context, release: ReleaseInfo): File? =
+        withContext(Dispatchers.IO) {
+            val file = cachedApkFile(context, release)
+            if (!file.exists()) return@withContext null
+            if (isValidCachedApk(context, file, release)) {
+                file
+            } else {
+                file.delete()
+                null
+            }
+        }
+
+    fun clearDownloadedUpdates(context: Context) {
+        val dir = updatesDir(context)
+        if (!dir.exists()) return
+        dir.listFiles()?.forEach { runCatching { it.delete() } }
+    }
 
     suspend fun checkForUpdate(repo: String = BuildConfig.GITHUB_REPO): UpdateCheckResult =
         withContext(Dispatchers.IO) {
@@ -82,11 +121,13 @@ object AppUpdateChecker {
                         val url = phoneApkAsset["browser_download_url"]?.jsonPrimitive?.content
                             ?: return@mapNotNull null
                         val apkName = phoneApkAsset["name"]?.jsonPrimitive?.content ?: "app-release.apk"
+                        val apkSizeBytes = phoneApkAsset["size"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
                         ReleaseInfo(
                             versionName = remoteVersion,
                             notes = notes,
                             apkDownloadUrl = url,
                             apkName = apkName,
+                            apkSizeBytes = apkSizeBytes,
                         )
                     }
 
@@ -106,15 +147,21 @@ object AppUpdateChecker {
             }
         }
 
-    suspend fun downloadAndInstall(
+    suspend fun downloadUpdate(
         context: Context,
         release: ReleaseInfo,
         onProgress: (Int) -> Unit = {},
-    ): Result<Boolean> = withContext(Dispatchers.IO) {
+    ): Result<File> = withContext(Dispatchers.IO) {
         try {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            updatesDir.listFiles()?.forEach { it.delete() }
-            val outFile = File(updatesDir, release.apkName)
+            val dir = updatesDir(context).apply { mkdirs() }
+            val finalFile = cachedApkFile(context, release)
+            if (isValidCachedApk(context, finalFile, release)) {
+                onProgress(100)
+                return@withContext Result.success(finalFile)
+            }
+
+            val partFile = File(dir, "${finalFile.name}.part")
+            if (partFile.exists()) partFile.delete()
 
             val request = Request.Builder()
                 .url(release.apkDownloadUrl)
@@ -126,28 +173,78 @@ object AppUpdateChecker {
                     throw IOException("Download failed (HTTP ${response.code})")
                 }
                 val body = response.body ?: throw IOException("Empty APK download")
-                val total = body.contentLength()
+                val expectedTotal = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
                 var downloaded = 0L
                 body.byteStream().use { input ->
-                    outFile.outputStream().use { output ->
+                    partFile.outputStream().use { output ->
                         val buffer = ByteArray(16 * 1024)
                         while (true) {
                             val read = input.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
                             downloaded += read
-                            if (total > 0) {
-                                onProgress(((downloaded * 100) / total).toInt().coerceIn(0, 100))
+                            if (expectedTotal > 0L) {
+                                onProgress(((downloaded * 100L) / expectedTotal).toInt().coerceIn(0, 100))
                             }
                         }
                     }
                 }
+                if (downloaded <= 0L || (expectedTotal > 0L && downloaded != expectedTotal)) {
+                    partFile.delete()
+                    throw IOException("Incomplete APK download")
+                }
             }
 
-            val installed = withContext(Dispatchers.Main) {
-                launchInstaller(context, outFile)
+            if (!isValidCachedApk(context, partFile, release)) {
+                partFile.delete()
+                throw IOException("Downloaded APK failed validation")
             }
-            Result.success(installed)
+
+            dir.listFiles()?.forEach { existing ->
+                if (existing.absolutePath != partFile.absolutePath) {
+                    runCatching { existing.delete() }
+                }
+            }
+
+            if (!partFile.renameTo(finalFile)) {
+                partFile.copyTo(finalFile, overwrite = true)
+                partFile.delete()
+            }
+            onProgress(100)
+            Result.success(finalFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun installDownloadedApk(
+        context: Context,
+        release: ReleaseInfo,
+    ): Result<Boolean> {
+        val apkFile = findDownloadedApk(context, release)
+            ?: return Result.failure(IOException("Downloaded update not found. Please download again."))
+        return try {
+            val launched = withContext(Dispatchers.Main) {
+                launchInstaller(context, apkFile)
+            }
+            Result.success(launched)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun downloadAndInstall(
+        context: Context,
+        release: ReleaseInfo,
+        onProgress: (Int) -> Unit = {},
+    ): Result<Boolean> {
+        val apkFile = downloadUpdate(context, release, onProgress)
+            .getOrElse { return Result.failure(it) }
+        return try {
+            val launched = withContext(Dispatchers.Main) {
+                launchInstaller(context, apkFile)
+            }
+            Result.success(launched)
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                 onSyncNow = viewModel::syncAndVerifyNow,
                                 initialAvailableRelease = state.availableUpdate,
                                 onUpdateDiscovered = viewModel::onUpdateDiscoveredInSettings,
+                                onUpdateUpToDate = viewModel::onUpdateUpToDateInSettings,
                             )
                             PhoneDestination.QIBLAH -> QiblahScreen(
                                 selectedCity = state.city,

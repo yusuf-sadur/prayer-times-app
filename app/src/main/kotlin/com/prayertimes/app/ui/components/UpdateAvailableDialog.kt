@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import com.prayertimes.app.ui.theme.PrayerPalette
 import com.prayertimes.app.update.AppUpdateChecker
 import com.prayertimes.app.update.ReleaseInfo
 import com.prayertimes.app.update.UpdateNotifier
+import com.prayertimes.core.update.UpdateVersionPolicy
 import kotlinx.coroutines.launch
 
 @Composable
@@ -72,10 +74,20 @@ fun UpdateAvailableDialog(
     val palette = PrayerPalette.forTheme(isDark)
 
     var isDownloading by remember(release.versionName) { mutableStateOf(false) }
+    var isDownloaded by remember(release.versionName) { mutableStateOf(false) }
     var downloadProgress by remember(release.versionName) { mutableIntStateOf(0) }
     var statusMessage by remember(release.versionName) { mutableStateOf<String?>(null) }
     var isError by remember(release.versionName) { mutableStateOf(false) }
     var awaitingInstallPermission by remember(release.versionName) { mutableStateOf(false) }
+
+    LaunchedEffect(release.versionName) {
+        val cached = AppUpdateChecker.findDownloadedApk(context, release) != null
+        isDownloaded = cached
+        if (cached) {
+            isError = false
+            statusMessage = "Downloaded — ready to install"
+        }
+    }
 
     fun startDownload() {
         if (isDownloading) return
@@ -95,10 +107,12 @@ fun UpdateAvailableDialog(
             )
             result.fold(
                 onSuccess = {
+                    isDownloaded = true
                     isError = false
-                    statusMessage = "Ready to install v${release.versionName}"
+                    statusMessage = "Downloaded — ready to install"
                 },
                 onFailure = {
+                    isDownloaded = AppUpdateChecker.findDownloadedApk(context, release) != null
                     isError = true
                     statusMessage = "Download failed: ${it.message}"
                 },
@@ -107,15 +121,73 @@ fun UpdateAvailableDialog(
         }
     }
 
-    // Auto-resume download & install the instant the user grants "Install unknown apps" permission
+    fun launchOrDownload() {
+        if (isDownloading) return
+        if (!AppUpdateChecker.canInstallPackages(context)) {
+            awaitingInstallPermission = true
+            isError = false
+            statusMessage = "Allow installs from Prayer Companion — update will resume automatically."
+            AppUpdateChecker.openInstallPermissionSettings(context)
+            return
+        }
+        scope.launch {
+            if (AppUpdateChecker.findDownloadedApk(context, release) != null) {
+                isDownloaded = true
+                isError = false
+                UpdateNotifier.cancelNotification(context)
+                val result = AppUpdateChecker.installDownloadedApk(context, release)
+                result.fold(
+                    onSuccess = {
+                        isError = false
+                        statusMessage = "Downloaded — ready to install"
+                    },
+                    onFailure = {
+                        isDownloaded = false
+                        isError = true
+                        statusMessage = it.message ?: "Could not launch installer"
+                    },
+                )
+            } else {
+                isDownloaded = false
+                startDownload()
+            }
+        }
+    }
+
+    // Re-check cached APK on resume (e.g. after canceling system installer) & auto-resume after permission grant
     DisposableEffect(lifecycleOwner, awaitingInstallPermission, release) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME &&
-                awaitingInstallPermission &&
-                AppUpdateChecker.canInstallPackages(context)
-            ) {
-                awaitingInstallPermission = false
-                startDownload()
+            if (event == Lifecycle.Event.ON_RESUME && !isDownloading) {
+                val resumeAfterPermission = awaitingInstallPermission && AppUpdateChecker.canInstallPackages(context)
+                if (resumeAfterPermission) {
+                    awaitingInstallPermission = false
+                }
+                scope.launch {
+                    val cached = AppUpdateChecker.findDownloadedApk(context, release) != null
+                    isDownloaded = cached
+                    if (cached && !isError && !resumeAfterPermission) {
+                        statusMessage = "Downloaded — ready to install"
+                    }
+                    if (resumeAfterPermission) {
+                        if (cached) {
+                            UpdateNotifier.cancelNotification(context)
+                            val result = AppUpdateChecker.installDownloadedApk(context, release)
+                            result.fold(
+                                onSuccess = {
+                                    isError = false
+                                    statusMessage = "Downloaded — ready to install"
+                                },
+                                onFailure = {
+                                    isDownloaded = false
+                                    isError = true
+                                    statusMessage = it.message ?: "Could not launch installer"
+                                },
+                            )
+                        } else {
+                            startDownload()
+                        }
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -133,6 +205,14 @@ fun UpdateAvailableDialog(
             palette.gold.copy(alpha = 0.28f),
         ),
     )
+
+    val sizeText = UpdateVersionPolicy.formatFileSize(release.apkSizeBytes)
+    val subtitle = buildString {
+        append("v${BuildConfig.VERSION_NAME} → v${release.versionName}")
+        if (sizeText != null) {
+            append(" · $sizeText")
+        }
+    }
 
     Dialog(
         onDismissRequest = { if (!isDownloading) onDismiss() },
@@ -185,7 +265,7 @@ fun UpdateAvailableDialog(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "v${BuildConfig.VERSION_NAME} → v${release.versionName}",
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -241,8 +321,14 @@ fun UpdateAvailableDialog(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = statusMessage.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (isDownloaded && !isError) FontWeight.Medium else FontWeight.Normal,
+                    ),
+                    color = when {
+                        isError -> MaterialTheme.colorScheme.error
+                        isDownloaded -> palette.emerald
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     textAlign = TextAlign.Center,
                 )
             }
@@ -267,23 +353,19 @@ fun UpdateAvailableDialog(
                     enabled = !isDownloading,
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (!AppUpdateChecker.canInstallPackages(context)) {
-                            awaitingInstallPermission = true
-                            isError = false
-                            statusMessage = "Allow installs from Prayer Companion — update will resume automatically."
-                            AppUpdateChecker.openInstallPermissionSettings(context)
-                        } else {
-                            startDownload()
-                        }
+                        launchOrDownload()
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    if (isDownloading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("$downloadProgress%")
-                    } else {
-                        Text(if (isError) "Retry" else "Update Now")
+                    when {
+                        isDownloading -> {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("$downloadProgress%")
+                        }
+                        isError -> Text("Retry")
+                        isDownloaded -> Text("Install Now")
+                        else -> Text("Update Now")
                     }
                 }
             }

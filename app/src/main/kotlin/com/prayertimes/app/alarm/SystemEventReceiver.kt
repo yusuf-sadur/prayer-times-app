@@ -7,6 +7,7 @@ import android.content.Intent
 import com.prayertimes.app.PrayerApp
 import com.prayertimes.app.sync.PrayerSyncManager
 import com.prayertimes.app.update.AppUpdateCheckWorker
+import com.prayertimes.app.update.AppUpdateChecker
 import com.prayertimes.app.update.UpdateNotifier
 import com.prayertimes.app.wearsync.PhoneWearSyncClient
 import com.prayertimes.app.widget.WidgetUpdateManager
@@ -34,6 +35,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                 val app = appContext as PrayerApp
                 if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                     UpdateNotifier.cancelNotification(appContext)
+                    AppUpdateChecker.clearDownloadedUpdates(appContext)
                 }
                 PrayerSyncManager.scheduleDailyVerification(appContext)
                 AppUpdateCheckWorker.schedulePeriodicCheck(appContext)

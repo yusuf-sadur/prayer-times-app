@@ -239,6 +239,7 @@ class MainViewModel(
                         _availableUpdate.value = null
                         _showUpdateDialog.value = false
                         UpdateNotifier.cancelNotification(appContext)
+                        AppUpdateChecker.clearDownloadedUpdates(appContext)
                     }
                     is UpdateCheckResult.Error -> Unit
                 }
@@ -254,6 +255,13 @@ class MainViewModel(
         viewModelScope.launch {
             container.preferencesRepository.setLastNotifiedUpdateVersion(release.versionName)
         }
+    }
+
+    fun onUpdateUpToDateInSettings() {
+        _availableUpdate.value = null
+        _showUpdateDialog.value = false
+        UpdateNotifier.cancelNotification(appContext)
+        AppUpdateChecker.clearDownloadedUpdates(appContext)
     }
 
     fun dismissUpdateDialog() {

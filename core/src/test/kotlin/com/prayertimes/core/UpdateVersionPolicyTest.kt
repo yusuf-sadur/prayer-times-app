@@ -42,4 +42,21 @@ class UpdateVersionPolicyTest {
         assertFalse(UpdateVersionPolicy.shouldNotifyUpdate("1.2.1", "1.2.1", null))
         assertFalse(UpdateVersionPolicy.shouldNotifyUpdate("1.2.0", "1.2.1", null))
     }
+
+    @Test
+    fun cachedApkFileNameSanitizesVersion() {
+        assertEquals("prayer-companion-v1.2.3.apk", UpdateVersionPolicy.cachedApkFileName("1.2.3"))
+        assertEquals("prayer-companion-v1.2.3.apk", UpdateVersionPolicy.cachedApkFileName("v1.2.3"))
+        assertEquals("prayer-companion-v1.2.3_beta.apk", UpdateVersionPolicy.cachedApkFileName("  V1.2.3 beta  "))
+        assertEquals("prayer-companion-v1.2_3.apk", UpdateVersionPolicy.cachedApkFileName("1.2/3"))
+    }
+
+    @Test
+    fun formatFileSizeHandlesInvalidKbAndMb() {
+        assertEquals(null, UpdateVersionPolicy.formatFileSize(0L))
+        assertEquals(null, UpdateVersionPolicy.formatFileSize(-100L))
+        assertEquals("1 KB", UpdateVersionPolicy.formatFileSize(512L))
+        assertEquals("12 KB", UpdateVersionPolicy.formatFileSize(12L * 1024L))
+        assertEquals("4.4 MB", UpdateVersionPolicy.formatFileSize(4_582_949L))
+    }
 }

@@ -37,6 +37,7 @@ class AppUpdateCheckWorker(
             }
             is UpdateCheckResult.UpToDate -> {
                 UpdateNotifier.cancelNotification(applicationContext)
+                AppUpdateChecker.clearDownloadedUpdates(applicationContext)
                 Result.success()
             }
             is UpdateCheckResult.Error -> {

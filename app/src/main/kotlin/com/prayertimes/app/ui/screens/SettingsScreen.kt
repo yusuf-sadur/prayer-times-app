@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -52,6 +53,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -99,9 +101,11 @@ import androidx.compose.ui.window.Dialog
 import com.prayertimes.app.update.AppUpdateChecker
 import com.prayertimes.app.update.ReleaseInfo
 import com.prayertimes.app.update.UpdateCheckResult
+import com.prayertimes.app.update.UpdateNotifier
 import kotlinx.coroutines.launch
 import com.prayertimes.core.model.CityConfig
 import com.prayertimes.core.model.PrayerType
+import com.prayertimes.core.update.UpdateVersionPolicy
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -120,6 +124,7 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     initialAvailableRelease: ReleaseInfo? = null,
     onUpdateDiscovered: (ReleaseInfo) -> Unit = {},
+    onUpdateUpToDate: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -135,6 +140,7 @@ fun SettingsScreen(
     }
     var availableRelease by remember { mutableStateOf(initialAvailableRelease) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var isUpdateDownloaded by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var awaitingInstallPermission by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -146,34 +152,69 @@ fun SettingsScreen(
         }
     }
 
-    // Auto-resume download & install the instant the user grants "Install unknown apps" permission
+    LaunchedEffect(availableRelease?.versionName) {
+        val pending = availableRelease
+        if (pending == null) {
+            isUpdateDownloaded = false
+            return@LaunchedEffect
+        }
+        val cached = AppUpdateChecker.findDownloadedApk(context, pending) != null
+        isUpdateDownloaded = cached
+        if (cached && !isDownloadingUpdate && !isCheckingUpdate) {
+            updateStatus = "v${pending.versionName} downloaded — ready to install"
+        }
+    }
+
+    // Re-check cached APK on resume (e.g. after canceling system installer) & auto-resume after permission grant
     DisposableEffect(lifecycleOwner, awaitingInstallPermission, availableRelease) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME &&
-                awaitingInstallPermission &&
-                availableRelease != null &&
-                AppUpdateChecker.canInstallPackages(context)
-            ) {
+            if (event == Lifecycle.Event.ON_RESUME && availableRelease != null && !isDownloadingUpdate) {
                 val pending = availableRelease!!
-                awaitingInstallPermission = false
-                if (!isDownloadingUpdate) {
-                    scope.launch {
-                        isDownloadingUpdate = true
-                        downloadProgress = 0
-                        updateStatus = "Downloading v${pending.versionName}…"
-                        val result = AppUpdateChecker.downloadAndInstall(
-                            context = context,
-                            release = pending,
-                            onProgress = { pct ->
-                                downloadProgress = pct
-                                updateStatus = "Downloading v${pending.versionName}… $pct%"
-                            },
-                        )
-                        updateStatus = result.fold(
-                            onSuccess = { "Ready to install v${pending.versionName}" },
-                            onFailure = { "Download failed: ${it.message}" },
-                        )
-                        isDownloadingUpdate = false
+                val resumeAfterPermission = awaitingInstallPermission && AppUpdateChecker.canInstallPackages(context)
+                if (resumeAfterPermission) {
+                    awaitingInstallPermission = false
+                }
+                scope.launch {
+                    val cached = AppUpdateChecker.findDownloadedApk(context, pending) != null
+                    isUpdateDownloaded = cached
+                    if (resumeAfterPermission) {
+                        if (cached) {
+                            UpdateNotifier.cancelNotification(context)
+                            val result = AppUpdateChecker.installDownloadedApk(context, pending)
+                            updateStatus = result.fold(
+                                onSuccess = { "v${pending.versionName} downloaded — ready to install" },
+                                onFailure = {
+                                    isUpdateDownloaded = false
+                                    it.message ?: "Could not launch installer"
+                                },
+                            )
+                        } else {
+                            isDownloadingUpdate = true
+                            downloadProgress = 0
+                            updateStatus = "Downloading v${pending.versionName}…"
+                            UpdateNotifier.cancelNotification(context)
+                            val result = AppUpdateChecker.downloadAndInstall(
+                                context = context,
+                                release = pending,
+                                onProgress = { pct ->
+                                    downloadProgress = pct
+                                    updateStatus = "Downloading v${pending.versionName}… $pct%"
+                                },
+                            )
+                            result.fold(
+                                onSuccess = {
+                                    isUpdateDownloaded = true
+                                    updateStatus = "v${pending.versionName} downloaded — ready to install"
+                                },
+                                onFailure = {
+                                    isUpdateDownloaded = AppUpdateChecker.findDownloadedApk(context, pending) != null
+                                    updateStatus = "Download failed: ${it.message}"
+                                },
+                            )
+                            isDownloadingUpdate = false
+                        }
+                    } else if (cached && !isCheckingUpdate) {
+                        updateStatus = "v${pending.versionName} downloaded — ready to install"
                     }
                 }
             }
@@ -701,6 +742,15 @@ fun SettingsScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp)),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val pending = availableRelease
+                        val sizeText = pending?.let { UpdateVersionPolicy.formatFileSize(it.apkSizeBytes) }
+                        val headerSubtitle = updateStatus ?: if (pending != null) {
+                            if (isUpdateDownloaded) "v${pending.versionName} downloaded — ready to install"
+                            else "Update v${pending.versionName} is available!"
+                        } else {
+                            "Check GitHub Releases for the latest version."
+                        }
+
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Outlined.SystemUpdate,
@@ -714,14 +764,17 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
-                                    text = updateStatus ?: "Check GitHub Releases for the latest version.",
+                                    text = headerSubtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (pending != null && isUpdateDownloaded && !isDownloadingUpdate && !isCheckingUpdate) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                         }
 
-                        val pending = availableRelease
                         if (pending != null) {
                             if (pending.notes.isNotBlank()) {
                                 Column(
@@ -734,7 +787,11 @@ fun SettingsScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
-                                        text = "WHAT'S NEW IN v${pending.versionName}",
+                                        text = if (sizeText != null) {
+                                            "WHAT'S NEW IN v${pending.versionName} · $sizeText"
+                                        } else {
+                                            "WHAT'S NEW IN v${pending.versionName}"
+                                        },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.8.sp,
@@ -748,82 +805,147 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+
+                            if (isDownloadingUpdate) {
+                                LinearProgressIndicator(
+                                    progress = { downloadProgress / 100f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(100.dp)),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                )
+                            }
+
                             Button(
                                 onClick = {
-                                    if (!isDownloadingUpdate) {
+                                    if (!isDownloadingUpdate && !isCheckingUpdate) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                         if (!AppUpdateChecker.canInstallPackages(context)) {
                                             awaitingInstallPermission = true
                                             updateStatus = "Allow installs from Prayer Companion — update will resume automatically."
                                             AppUpdateChecker.openInstallPermissionSettings(context)
                                         } else {
                                             scope.launch {
-                                                isDownloadingUpdate = true
-                                                downloadProgress = 0
-                                                updateStatus = "Downloading v${pending.versionName}…"
-                                                val result = AppUpdateChecker.downloadAndInstall(
-                                                    context = context,
-                                                    release = pending,
-                                                    onProgress = { pct ->
-                                                        downloadProgress = pct
-                                                        updateStatus = "Downloading v${pending.versionName}… $pct%"
-                                                    },
-                                                )
-                                                updateStatus = result.fold(
-                                                    onSuccess = { "Ready to install v${pending.versionName}" },
-                                                    onFailure = { "Download failed: ${it.message}" },
-                                                )
-                                                isDownloadingUpdate = false
+                                                UpdateNotifier.cancelNotification(context)
+                                                if (AppUpdateChecker.findDownloadedApk(context, pending) != null) {
+                                                    isUpdateDownloaded = true
+                                                    val result = AppUpdateChecker.installDownloadedApk(context, pending)
+                                                    updateStatus = result.fold(
+                                                        onSuccess = { "v${pending.versionName} downloaded — ready to install" },
+                                                        onFailure = {
+                                                            isUpdateDownloaded = false
+                                                            it.message ?: "Could not launch installer"
+                                                        },
+                                                    )
+                                                } else {
+                                                    isUpdateDownloaded = false
+                                                    isDownloadingUpdate = true
+                                                    downloadProgress = 0
+                                                    updateStatus = "Downloading v${pending.versionName}…"
+                                                    val result = AppUpdateChecker.downloadAndInstall(
+                                                        context = context,
+                                                        release = pending,
+                                                        onProgress = { pct ->
+                                                            downloadProgress = pct
+                                                            updateStatus = "Downloading v${pending.versionName}… $pct%"
+                                                        },
+                                                    )
+                                                    result.fold(
+                                                        onSuccess = {
+                                                            isUpdateDownloaded = true
+                                                            updateStatus = "v${pending.versionName} downloaded — ready to install"
+                                                        },
+                                                        onFailure = {
+                                                            isUpdateDownloaded = AppUpdateChecker.findDownloadedApk(context, pending) != null
+                                                            updateStatus = "Download failed: ${it.message}"
+                                                        },
+                                                    )
+                                                    isDownloadingUpdate = false
+                                                }
                                             }
                                         }
                                     }
                                 },
-                                enabled = !isDownloadingUpdate,
+                                enabled = !isDownloadingUpdate && !isCheckingUpdate,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                if (isDownloadingUpdate) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Downloading $downloadProgress%…")
-                                } else {
-                                    Text("Download & Install v${pending.versionName}")
+                                when {
+                                    isDownloadingUpdate -> {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Downloading $downloadProgress%…")
+                                    }
+                                    isUpdateDownloaded -> {
+                                        Icon(
+                                            imageVector = Icons.Outlined.SystemUpdate,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Install v${pending.versionName}")
+                                    }
+                                    else -> {
+                                        Text(
+                                            if (sizeText != null) "Download & Install v${pending.versionName} ($sizeText)"
+                                            else "Download & Install v${pending.versionName}",
+                                        )
+                                    }
                                 }
                             }
-                        } else {
-                            OutlinedButton(
-                                onClick = {
-                                    if (!isCheckingUpdate) {
-                                        scope.launch {
-                                            isCheckingUpdate = true
-                                            updateStatus = "Checking for updates…"
-                                            when (val res = AppUpdateChecker.checkForUpdate()) {
-                                                is UpdateCheckResult.UpToDate -> {
-                                                    availableRelease = null
-                                                    updateStatus = "You're on the latest version."
-                                                }
-                                                is UpdateCheckResult.UpdateAvailable -> {
-                                                    availableRelease = res.release
-                                                    updateStatus = "Update v${res.release.versionName} is available!"
-                                                    onUpdateDiscovered(res.release)
-                                                }
-                                                is UpdateCheckResult.Error -> {
-                                                    availableRelease = null
-                                                    updateStatus = res.message
-                                                }
+                        }
+
+                        // Always keep Check for updates available so users can refresh even after downloading
+                        OutlinedButton(
+                            onClick = {
+                                if (!isCheckingUpdate && !isDownloadingUpdate) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    scope.launch {
+                                        isCheckingUpdate = true
+                                        updateStatus = "Checking for updates…"
+                                        when (val res = AppUpdateChecker.checkForUpdate()) {
+                                            is UpdateCheckResult.UpToDate -> {
+                                                availableRelease = null
+                                                isUpdateDownloaded = false
+                                                updateStatus = "You're on the latest version."
+                                                onUpdateUpToDate()
                                             }
-                                            isCheckingUpdate = false
+                                            is UpdateCheckResult.UpdateAvailable -> {
+                                                availableRelease = res.release
+                                                val alreadyDownloaded = AppUpdateChecker.findDownloadedApk(context, res.release) != null
+                                                isUpdateDownloaded = alreadyDownloaded
+                                                updateStatus = if (alreadyDownloaded) {
+                                                    "v${res.release.versionName} is latest — ready to install"
+                                                } else {
+                                                    "Update v${res.release.versionName} is available!"
+                                                }
+                                                onUpdateDiscovered(res.release)
+                                            }
+                                            is UpdateCheckResult.Error -> {
+                                                // Keep any already-available/downloaded release intact so offline install still works
+                                                updateStatus = res.message
+                                            }
                                         }
+                                        isCheckingUpdate = false
                                     }
-                                },
-                                enabled = !isCheckingUpdate,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                if (isCheckingUpdate) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Checking…")
-                                } else {
-                                    Text("Check for updates")
                                 }
+                            },
+                            enabled = !isCheckingUpdate && !isDownloadingUpdate,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Checking…")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Check for updates")
                             }
                         }
                     }
