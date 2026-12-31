@@ -1,6 +1,7 @@
 package com.prayertimes.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,8 +27,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
@@ -59,12 +62,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.prayertimes.app.ui.components.UpdateAvailableDialog
 import com.prayertimes.app.ui.screens.HomeScreen
 import com.prayertimes.app.ui.screens.QiblahScreen
 import com.prayertimes.app.ui.screens.SettingsScreen
 import com.prayertimes.app.ui.state.MainViewModel
 import com.prayertimes.app.ui.theme.PrayerPalette
 import com.prayertimes.app.ui.theme.PrayerTimesTheme
+import com.prayertimes.app.update.UpdateNotifier
 
 private enum class PhoneDestination(
     val label: String,
@@ -97,6 +102,8 @@ class MainActivity : ComponentActivity() {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        handleLaunchIntent(intent, checkSilentlyIfNotFromNotification = savedInstanceState == null)
+
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             var destination by rememberSaveable { mutableStateOf(PhoneDestination.HOME) }
@@ -127,6 +134,8 @@ class MainActivity : ComponentActivity() {
                                 onReminderEnabledChange = viewModel::setReminderEnabled,
                                 onReminderMinutesChange = viewModel::setReminderMinutes,
                                 onSyncNow = viewModel::syncAndVerifyNow,
+                                initialAvailableRelease = state.availableUpdate,
+                                onUpdateDiscovered = viewModel::onUpdateDiscoveredInSettings,
                             )
                             PhoneDestination.QIBLAH -> QiblahScreen(
                                 selectedCity = state.city,
@@ -145,13 +154,39 @@ class MainActivity : ComponentActivity() {
                     FloatingPrayerBottomBar(
                         current = destination,
                         onSelect = { destination = it },
+                        hasUpdateBadge = state.availableUpdate != null,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(horizontal = 24.dp, vertical = 12.dp),
                     )
+
+                    val updateRelease = state.availableUpdate
+                    if (state.showUpdateDialog && updateRelease != null) {
+                        UpdateAvailableDialog(
+                            release = updateRelease,
+                            onDismiss = viewModel::dismissUpdateDialog,
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent, checkSilentlyIfNotFromNotification = false)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?, checkSilentlyIfNotFromNotification: Boolean) {
+        val fromUpdateNotif = intent?.getBooleanExtra(UpdateNotifier.EXTRA_OPEN_UPDATE_PROMPT, false) == true
+        if (fromUpdateNotif) {
+            intent?.removeExtra(UpdateNotifier.EXTRA_OPEN_UPDATE_PROMPT)
+            UpdateNotifier.cancelNotification(this)
+            viewModel.checkForAppUpdate(forceShowPopup = true)
+        } else if (checkSilentlyIfNotFromNotification) {
+            viewModel.checkForAppUpdate(forceShowPopup = false)
         }
     }
 }
@@ -160,6 +195,7 @@ class MainActivity : ComponentActivity() {
 private fun FloatingPrayerBottomBar(
     current: PhoneDestination,
     onSelect: (PhoneDestination) -> Unit,
+    hasUpdateBadge: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.25f
@@ -231,12 +267,24 @@ private fun FloatingPrayerBottomBar(
                     )
                     .padding(vertical = 7.dp, horizontal = 8.dp),
             ) {
-                Icon(
-                    imageVector = if (selected) dest.selectedIcon else dest.icon,
-                    contentDescription = dest.label,
-                    tint = contentColor,
-                    modifier = Modifier.size(21.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (selected) dest.selectedIcon else dest.icon,
+                        contentDescription = dest.label,
+                        tint = contentColor,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    if (hasUpdateBadge && dest == PhoneDestination.SETTINGS) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 3.dp, y = (-2).dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(palette.gold),
+                        )
+                    }
+                }
                 Text(
                     text = dest.label,
                     style = MaterialTheme.typography.labelSmall.copy(

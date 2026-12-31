@@ -64,6 +64,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,8 @@ fun SettingsScreen(
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
     onSyncNow: () -> Unit,
+    initialAvailableRelease: ReleaseInfo? = null,
+    onUpdateDiscovered: (ReleaseInfo) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -125,12 +128,23 @@ fun SettingsScreen(
     var showReminderDialog by remember { mutableStateOf(false) }
     var showLocationPicker by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
-    var updateStatus by remember { mutableStateOf<String?>(null) }
-    var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var updateStatus by remember {
+        mutableStateOf(
+            initialAvailableRelease?.let { "Update v${it.versionName} is available!" },
+        )
+    }
+    var availableRelease by remember { mutableStateOf(initialAvailableRelease) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var awaitingInstallPermission by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(initialAvailableRelease) {
+        if (initialAvailableRelease != null && availableRelease == null) {
+            availableRelease = initialAvailableRelease
+            updateStatus = "Update v${initialAvailableRelease.versionName} is available!"
+        }
+    }
 
     // Auto-resume download & install the instant the user grants "Install unknown apps" permission
     DisposableEffect(lifecycleOwner, awaitingInstallPermission, availableRelease) {
@@ -789,6 +803,7 @@ fun SettingsScreen(
                                                 is UpdateCheckResult.UpdateAvailable -> {
                                                     availableRelease = res.release
                                                     updateStatus = "Update v${res.release.versionName} is available!"
+                                                    onUpdateDiscovered(res.release)
                                                 }
                                                 is UpdateCheckResult.Error -> {
                                                     availableRelease = null

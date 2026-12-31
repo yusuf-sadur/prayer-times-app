@@ -11,6 +11,10 @@ import com.prayertimes.app.alarm.PrayerAlarmScheduler
 import com.prayertimes.app.data.local.ThemeMode
 import com.prayertimes.app.data.local.UserPreferences
 import com.prayertimes.app.qiblah.LocationAutoDetector
+import com.prayertimes.app.update.AppUpdateChecker
+import com.prayertimes.app.update.ReleaseInfo
+import com.prayertimes.app.update.UpdateCheckResult
+import com.prayertimes.app.update.UpdateNotifier
 import com.prayertimes.app.wearsync.PhoneWearSyncClient
 import com.prayertimes.app.widget.WidgetUpdateManager
 import com.prayertimes.core.engine.HijriCalendarConverter
@@ -67,6 +71,8 @@ data class MainUiState(
     val isDetectingLocation: Boolean = false,
     val detectStatusMessage: String? = null,
     val syncStatusMessage: String? = null,
+    val availableUpdate: ReleaseInfo? = null,
+    val showUpdateDialog: Boolean = false,
     val isReady: Boolean = false,
 ) {
     fun buildDayUi(date: LocalDate, now: Instant): DayScheduleUi {
@@ -125,6 +131,10 @@ class MainViewModel(
     private val _detectStatus = MutableStateFlow<String?>(null)
     private val _syncStatus = MutableStateFlow<String?>(null)
     private val _clockAnchor = MutableStateFlow(Instant.now())
+    private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
+    private val _showUpdateDialog = MutableStateFlow(false)
+    private var dismissedUpdateVersion: String? = null
+    private var isCheckingAppUpdate = false
 
     private val lastVerifiedFlow = combine(
         container.repository.observeLastVerified(SupportedCities.COLOMBO.id),
@@ -155,6 +165,8 @@ class MainViewModel(
         _clockAnchor,
         _isDetecting,
         _detectStatus,
+        _availableUpdate,
+        _showUpdateDialog,
     ) { values ->
         val prefs = values[0] as UserPreferences
         @Suppress("UNCHECKED_CAST")
@@ -166,6 +178,8 @@ class MainViewModel(
         val anchorNow = values[5] as Instant
         val detecting = values[6] as Boolean
         val detectMsg = values[7] as String?
+        val availableUpdate = values[8] as ReleaseInfo?
+        val showUpdateDialog = values[9] as Boolean
 
         val city = prefs.resolvedCity()
         val todayInZone = PrayerTimeCalculator.currentDateInZone(anchorNow, city)
@@ -182,6 +196,8 @@ class MainViewModel(
             isDetectingLocation = detecting,
             detectStatusMessage = detectMsg,
             syncStatusMessage = statusMsg,
+            availableUpdate = availableUpdate,
+            showUpdateDialog = showUpdateDialog,
             isReady = schedules.isNotEmpty(),
         )
     }.stateIn(
@@ -194,6 +210,55 @@ class MainViewModel(
         viewModelScope.launch {
             container.repository.ensureSeeded()
         }
+    }
+
+    fun checkForAppUpdate(forceShowPopup: Boolean = false) {
+        val cached = _availableUpdate.value
+        if (forceShowPopup && cached != null) {
+            dismissedUpdateVersion = null
+            _showUpdateDialog.value = true
+            UpdateNotifier.cancelNotification(appContext)
+            return
+        }
+        if (isCheckingAppUpdate && !forceShowPopup) return
+        viewModelScope.launch {
+            isCheckingAppUpdate = true
+            try {
+                when (val res = AppUpdateChecker.checkForUpdate()) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        val release = res.release
+                        _availableUpdate.value = release
+                        UpdateNotifier.cancelNotification(appContext)
+                        container.preferencesRepository.setLastNotifiedUpdateVersion(release.versionName)
+                        if (forceShowPopup || dismissedUpdateVersion != release.versionName) {
+                            if (forceShowPopup) dismissedUpdateVersion = null
+                            _showUpdateDialog.value = true
+                        }
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        _availableUpdate.value = null
+                        _showUpdateDialog.value = false
+                        UpdateNotifier.cancelNotification(appContext)
+                    }
+                    is UpdateCheckResult.Error -> Unit
+                }
+            } finally {
+                isCheckingAppUpdate = false
+            }
+        }
+    }
+
+    fun onUpdateDiscoveredInSettings(release: ReleaseInfo) {
+        _availableUpdate.value = release
+        UpdateNotifier.cancelNotification(appContext)
+        viewModelScope.launch {
+            container.preferencesRepository.setLastNotifiedUpdateVersion(release.versionName)
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        dismissedUpdateVersion = _availableUpdate.value?.versionName
+        _showUpdateDialog.value = false
     }
 
     fun refreshDateAnchor() {

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.prayertimes.app.BuildConfig
+import com.prayertimes.core.update.UpdateVersionPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -68,7 +69,7 @@ object AppUpdateChecker {
                         if (isDraft || isPre) return@mapNotNull null
 
                         val rawTag = obj["tag_name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                        val remoteVersion = rawTag.removePrefix("v").removePrefix("V").trim()
+                        val remoteVersion = UpdateVersionPolicy.normalize(rawTag)
                         val notes = obj["body"]?.jsonPrimitive?.content?.trim().orEmpty()
                         val assets = obj["assets"]?.jsonArray.orEmpty()
                         val phoneApkAsset = assets
@@ -91,10 +92,10 @@ object AppUpdateChecker {
 
                     // Always pick the strictly highest semantic version among published releases
                     val newest = candidates.maxWithOrNull { a, b ->
-                        compareSemver(a.versionName, b.versionName)
+                        UpdateVersionPolicy.compareSemver(a.versionName, b.versionName)
                     } ?: return@withContext UpdateCheckResult.UpToDate
 
-                    if (compareSemver(newest.versionName, BuildConfig.VERSION_NAME) > 0) {
+                    if (UpdateVersionPolicy.isNewerVersion(newest.versionName, BuildConfig.VERSION_NAME)) {
                         UpdateCheckResult.UpdateAvailable(newest)
                     } else {
                         UpdateCheckResult.UpToDate
@@ -180,17 +181,5 @@ object AppUpdateChecker {
         }
         context.startActivity(installIntent)
         return true
-    }
-
-    private fun compareSemver(a: String, b: String): Int {
-        val partsA = a.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val partsB = b.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val maxLen = maxOf(partsA.size, partsB.size)
-        for (i in 0 until maxLen) {
-            val va = partsA.getOrElse(i) { 0 }
-            val vb = partsB.getOrElse(i) { 0 }
-            if (va != vb) return va.compareTo(vb)
-        }
-        return 0
     }
 }

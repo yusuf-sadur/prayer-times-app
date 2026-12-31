@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import com.prayertimes.app.PrayerApp
 import com.prayertimes.app.sync.PrayerSyncManager
+import com.prayertimes.app.update.AppUpdateCheckWorker
+import com.prayertimes.app.update.UpdateNotifier
 import com.prayertimes.app.wearsync.PhoneWearSyncClient
 import com.prayertimes.app.widget.WidgetUpdateManager
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +32,11 @@ class SystemEventReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val app = appContext as PrayerApp
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    UpdateNotifier.cancelNotification(appContext)
+                }
                 PrayerSyncManager.scheduleDailyVerification(appContext)
+                AppUpdateCheckWorker.schedulePeriodicCheck(appContext)
                 PrayerAlarmScheduler.rescheduleAll(appContext)
                 WidgetUpdateManager.updateAll(appContext)
                 PhoneWearSyncClient.pushCurrentState(appContext, app.container)

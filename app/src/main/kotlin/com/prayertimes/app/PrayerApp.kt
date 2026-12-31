@@ -4,6 +4,7 @@ import android.app.Application
 import com.prayertimes.app.alarm.NotificationChannels
 import com.prayertimes.app.alarm.PrayerAlarmScheduler
 import com.prayertimes.app.sync.PrayerSyncManager
+import com.prayertimes.app.update.AppUpdateCheckWorker
 import com.prayertimes.app.wearsync.PhoneWearSyncClient
 import com.prayertimes.app.widget.WidgetUpdateManager
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ class PrayerApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         PrayerSyncManager.scheduleDailyVerification(this)
+        AppUpdateCheckWorker.schedulePeriodicCheck(this)
 
         appScope.launch {
             container.repository.ensureSeeded()

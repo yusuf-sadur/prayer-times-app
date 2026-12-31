@@ -13,6 +13,7 @@ object NotificationChannels {
 
     private const val PRAYER_PREFIX = "prayer_alerts_"
     private const val REMINDER_PREFIX = "prayer_reminders_"
+    const val UPDATES_CHANNEL_ID = "app_updates"
 
     private val audioAttrs: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -68,9 +69,27 @@ object NotificationChannels {
         )
     }
 
+    fun ensureUpdatesChannel(context: Context): String {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.getNotificationChannel(UPDATES_CHANNEL_ID) != null) {
+            return UPDATES_CHANNEL_ID
+        }
+        val channel = NotificationChannel(
+            UPDATES_CHANNEL_ID,
+            "App Updates",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Notifications when a new version of Prayer Companion is available"
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(channel)
+        return UPDATES_CHANNEL_ID
+    }
+
     fun ensureAllChannels(context: Context, config: NotificationConfig) {
         ensurePrayerChannel(context, config)
         ensureReminderChannel(context, config)
+        ensureUpdatesChannel(context)
     }
 
     private fun ensureManagedChannel(
