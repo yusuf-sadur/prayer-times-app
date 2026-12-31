@@ -1,3 +1,5 @@
+import java.io.File
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -11,6 +13,27 @@ val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+fun signingValue(propKey: String, envKey: String): String? =
+    keystoreProps.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseKeystoreBase64 = System.getenv("RELEASE_KEYSTORE_BASE64")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseStorePassword = signingValue("storePassword", "RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "RELEASE_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "RELEASE_KEY_PASSWORD")
+val releaseStoreFile: File? = signingValue("storeFile", "RELEASE_STORE_FILE")?.let { path ->
+    File(path).let { if (it.isAbsolute) it else rootProject.file(path) }
+} ?: releaseKeystoreBase64?.let { b64 ->
+    val target = rootProject.file(".gradle/signing/${project.name}-release.jks")
+    target.parentFile?.mkdirs()
+    target.writeBytes(Base64.getMimeDecoder().decode(b64))
+    target.setReadable(false, false)
+    target.setReadable(true, true)
+    target.setWritable(false, false)
+    target.setWritable(true, true)
+    target
+} ?: rootProject.file("keystore/prayer-times-release.jks").takeIf { it.exists() }
 
 android {
     namespace = "com.prayertimes.wear"
@@ -26,12 +49,39 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProps.containsKey("storeFile")) {
+        if (
+            releaseStoreFile != null &&
+            releaseStoreFile.exists() &&
+            releaseStorePassword != null &&
+            releaseKeyAlias != null &&
+            releaseKeyPassword != null
+        ) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        } else {
+            val anyEnvSigningSet = listOf(
+                "RELEASE_KEYSTORE_BASE64",
+                "RELEASE_STORE_FILE",
+                "RELEASE_STORE_PASSWORD",
+                "RELEASE_KEY_ALIAS",
+                "RELEASE_KEY_PASSWORD",
+            ).any { !System.getenv(it).isNullOrBlank() }
+            if (anyEnvSigningSet) {
+                val missing = buildList {
+                    if (releaseStoreFile == null || !releaseStoreFile.exists()) {
+                        add("storeFile/RELEASE_STORE_FILE/RELEASE_KEYSTORE_BASE64")
+                    }
+                    if (releaseStorePassword == null) add("storePassword/RELEASE_STORE_PASSWORD")
+                    if (releaseKeyAlias == null) add("keyAlias/RELEASE_KEY_ALIAS")
+                    if (releaseKeyPassword == null) add("keyPassword/RELEASE_KEY_PASSWORD")
+                }
+                logger.warn(
+                    "Release signing partially configured for :${project.name}; missing ${missing.joinToString(", ")}. Falling back to debug signing."
+                )
             }
         }
     }

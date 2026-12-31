@@ -17,3 +17,5 @@ keystore/
 *.jks
 *.keystore
 keystore.properties
+.env.signing
+.env*.local
