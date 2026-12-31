@@ -52,6 +52,7 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIF_REMINDER_ENABLED = booleanPreferencesKey("notif_reminder_15min")
         val NOTIF_REMINDER_MINUTES = intPreferencesKey("notif_reminder_minutes")
         val LAST_NOTIFIED_UPDATE_VERSION = stringPreferencesKey("last_notified_update_version")
+        val UPDATE_RELEASES_ETAG = stringPreferencesKey("update_releases_etag")
 
         fun prayerToggle(type: PrayerType) =
             booleanPreferencesKey("notif_${type.name.lowercase()}")
@@ -100,6 +101,19 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setLastNotifiedUpdateVersion(version: String) {
         context.prayerPrefsDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_VERSION] = version }
+    }
+
+    suspend fun getUpdateReleasesEtag(): String? =
+        context.prayerPrefsDataStore.data.first()[Keys.UPDATE_RELEASES_ETAG]
+
+    suspend fun setUpdateReleasesEtag(etag: String?) {
+        context.prayerPrefsDataStore.edit {
+            if (etag.isNullOrBlank()) {
+                it.remove(Keys.UPDATE_RELEASES_ETAG)
+            } else {
+                it[Keys.UPDATE_RELEASES_ETAG] = etag
+            }
+        }
     }
 
     suspend fun setSelectedCity(cityId: String) {

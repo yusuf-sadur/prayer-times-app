@@ -17,11 +17,11 @@ object UpdateNotifier {
     const val UPDATE_NOTIFICATION_ID = 2900
     const val EXTRA_OPEN_UPDATE_PROMPT = "com.prayertimes.app.extra.OPEN_UPDATE_PROMPT"
 
-    fun showUpdateAvailable(context: Context, release: ReleaseInfo) {
+    fun showUpdateAvailable(context: Context, release: ReleaseInfo): Boolean {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
 
         val channelId = NotificationChannels.ensureUpdatesChannel(context)
@@ -44,7 +44,7 @@ object UpdateNotifier {
             .setContentTitle("Update available · v${release.versionName}")
             .setContentText(summary)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openPi)
 
@@ -56,6 +56,7 @@ object UpdateNotifier {
         }
 
         NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, builder.build())
+        return true
     }
 
     fun cancelNotification(context: Context) {

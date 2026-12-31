@@ -21,7 +21,13 @@ class AppUpdateCheckWorker(
 
     override suspend fun doWork(): Result {
         val prefs = (applicationContext as PrayerApp).container.preferencesRepository
-        return when (val res = AppUpdateChecker.checkForUpdate()) {
+        val savedEtag = prefs.getUpdateReleasesEtag()
+        val fetch = AppUpdateChecker.checkForUpdateConditional(ifNoneMatch = savedEtag)
+        if (fetch.notModified) {
+            return Result.success()
+        }
+
+        return when (val res = fetch.result) {
             is UpdateCheckResult.UpdateAvailable -> {
                 val lastNotified = prefs.getLastNotifiedUpdateVersion()
                 if (UpdateVersionPolicy.shouldNotifyUpdate(
@@ -30,17 +36,23 @@ class AppUpdateCheckWorker(
                         lastNotifiedVersion = lastNotified,
                     )
                 ) {
-                    UpdateNotifier.showUpdateAvailable(applicationContext, res.release)
-                    prefs.setLastNotifiedUpdateVersion(res.release.versionName)
+                    val posted = UpdateNotifier.showUpdateAvailable(applicationContext, res.release)
+                    if (posted) {
+                        prefs.setLastNotifiedUpdateVersion(res.release.versionName)
+                        prefs.setUpdateReleasesEtag(fetch.etag)
+                    }
+                } else {
+                    prefs.setUpdateReleasesEtag(fetch.etag)
                 }
                 Result.success()
             }
             is UpdateCheckResult.UpToDate -> {
                 UpdateNotifier.cancelNotification(applicationContext)
                 AppUpdateChecker.clearDownloadedUpdates(applicationContext)
+                prefs.setUpdateReleasesEtag(fetch.etag)
                 Result.success()
             }
-            is UpdateCheckResult.Error -> {
+            is UpdateCheckResult.Error, null -> {
                 if (runAttemptCount < 2) Result.retry() else Result.success()
             }
         }
@@ -52,22 +64,19 @@ class AppUpdateCheckWorker(
         fun schedulePeriodicCheck(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
-                .setRequiresBatteryNotLow(true)
                 .build()
 
             val request = PeriodicWorkRequestBuilder<AppUpdateCheckWorker>(
-                repeatInterval = 4,
-                repeatIntervalTimeUnit = TimeUnit.HOURS,
-                flexTimeInterval = 30,
-                flexTimeIntervalUnit = TimeUnit.MINUTES,
+                repeatInterval = 15,
+                repeatIntervalTimeUnit = TimeUnit.MINUTES,
             )
                 .setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                 .build()
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_UPDATE_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
         }

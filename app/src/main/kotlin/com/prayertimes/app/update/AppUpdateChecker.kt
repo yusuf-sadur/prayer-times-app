@@ -34,6 +34,12 @@ sealed interface UpdateCheckResult {
     data class Error(val message: String) : UpdateCheckResult
 }
 
+data class UpdateFetchResponse(
+    val result: UpdateCheckResult?,
+    val etag: String?,
+    val notModified: Boolean,
+)
+
 object AppUpdateChecker {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
@@ -80,25 +86,57 @@ object AppUpdateChecker {
     }
 
     suspend fun checkForUpdate(repo: String = BuildConfig.GITHUB_REPO): UpdateCheckResult =
+        checkForUpdateConditional(repo = repo, ifNoneMatch = null).result ?: UpdateCheckResult.UpToDate
+
+    suspend fun checkForUpdateConditional(
+        repo: String = BuildConfig.GITHUB_REPO,
+        ifNoneMatch: String? = null,
+    ): UpdateFetchResponse =
         withContext(Dispatchers.IO) {
             if (repo.isBlank() || repo.startsWith("OWNER/")) {
-                return@withContext UpdateCheckResult.Error("GitHub repository not configured yet.")
+                return@withContext UpdateFetchResponse(
+                    result = UpdateCheckResult.Error("GitHub repository not configured yet."),
+                    etag = null,
+                    notModified = false,
+                )
             }
             try {
-                val request = Request.Builder()
+                val requestBuilder = Request.Builder()
                     .url("https://api.github.com/repos/$repo/releases?per_page=20")
                     .header("Accept", "application/vnd.github+json")
                     .header("User-Agent", "PrayerTimesApp/${BuildConfig.VERSION_NAME}")
-                    .build()
-                client.newCall(request).execute().use { response ->
+                if (!ifNoneMatch.isNullOrBlank()) {
+                    requestBuilder.header("If-None-Match", ifNoneMatch)
+                }
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    val responseEtag = response.header("ETag")
+                    if (response.code == 304) {
+                        return@withContext UpdateFetchResponse(
+                            result = null,
+                            etag = responseEtag ?: ifNoneMatch,
+                            notModified = true,
+                        )
+                    }
                     if (response.code == 404) {
-                        return@withContext UpdateCheckResult.UpToDate
+                        return@withContext UpdateFetchResponse(
+                            result = UpdateCheckResult.UpToDate,
+                            etag = responseEtag,
+                            notModified = false,
+                        )
                     }
                     if (!response.isSuccessful) {
-                        return@withContext UpdateCheckResult.Error("HTTP ${response.code}")
+                        return@withContext UpdateFetchResponse(
+                            result = UpdateCheckResult.Error("HTTP ${response.code}"),
+                            etag = null,
+                            notModified = false,
+                        )
                     }
                     val body = response.body?.string()
-                        ?: return@withContext UpdateCheckResult.Error("Empty response")
+                        ?: return@withContext UpdateFetchResponse(
+                            result = UpdateCheckResult.Error("Empty response"),
+                            etag = null,
+                            notModified = false,
+                        )
                     val allReleases = json.parseToJsonElement(body).jsonArray
 
                     val candidates = allReleases.mapNotNull { elem ->
@@ -134,16 +172,29 @@ object AppUpdateChecker {
                     // Always pick the strictly highest semantic version among published releases
                     val newest = candidates.maxWithOrNull { a, b ->
                         UpdateVersionPolicy.compareSemver(a.versionName, b.versionName)
-                    } ?: return@withContext UpdateCheckResult.UpToDate
+                    } ?: return@withContext UpdateFetchResponse(
+                        result = UpdateCheckResult.UpToDate,
+                        etag = responseEtag,
+                        notModified = false,
+                    )
 
-                    if (UpdateVersionPolicy.isNewerVersion(newest.versionName, BuildConfig.VERSION_NAME)) {
+                    val result = if (UpdateVersionPolicy.isNewerVersion(newest.versionName, BuildConfig.VERSION_NAME)) {
                         UpdateCheckResult.UpdateAvailable(newest)
                     } else {
                         UpdateCheckResult.UpToDate
                     }
+                    UpdateFetchResponse(
+                        result = result,
+                        etag = responseEtag,
+                        notModified = false,
+                    )
                 }
             } catch (e: Exception) {
-                UpdateCheckResult.Error(e.message ?: "Could not check for updates")
+                UpdateFetchResponse(
+                    result = UpdateCheckResult.Error(e.message ?: "Could not check for updates"),
+                    etag = null,
+                    notModified = false,
+                )
             }
         }
 

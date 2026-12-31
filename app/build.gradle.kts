@@ -22,8 +22,8 @@ android {
         applicationId = "com.prayertimes.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.2.3"
+        versionCode = 13
+        versionName = "1.2.4"
 
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
 

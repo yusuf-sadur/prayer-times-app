@@ -36,6 +36,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                 if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                     UpdateNotifier.cancelNotification(appContext)
                     AppUpdateChecker.clearDownloadedUpdates(appContext)
+                    app.container.preferencesRepository.setUpdateReleasesEtag(null)
                 }
                 PrayerSyncManager.scheduleDailyVerification(appContext)
                 AppUpdateCheckWorker.schedulePeriodicCheck(appContext)
