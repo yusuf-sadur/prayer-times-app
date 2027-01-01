@@ -14,6 +14,7 @@ import com.prayertimes.app.PrayerApp
 import com.prayertimes.app.R
 import com.prayertimes.app.widget.WidgetUpdateManager
 import com.prayertimes.core.engine.PrayerTimeCalculator
+import com.prayertimes.core.model.PrayerNotificationId
 import com.prayertimes.core.model.PrayerType
 import com.prayertimes.core.model.SupportedCities
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +55,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         context = appContext,
                         config = prefs.notifications,
                         prayer = prayer,
+                        cityId = city.id,
                         cityName = city.displayName,
+                        dateIso = dateIso,
                         formattedTime = formattedTime,
                         isReminder = isReminder,
                         reminderMinutes = reminderMinutes,
@@ -73,7 +76,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         context: Context,
         config: com.prayertimes.core.model.NotificationConfig,
         prayer: PrayerType,
+        cityId: String,
         cityName: String,
+        dateIso: String?,
         formattedTime: String?,
         isReminder: Boolean,
         reminderMinutes: Int,
@@ -118,17 +123,22 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             }
         }
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_prayer)
             .setContentTitle(title)
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setLocalOnly(!config.mirrorToWatch)
             .setAutoCancel(true)
             .setContentIntent(openPi)
-            .build()
+
+        val dismissalId = PrayerNotificationId.dismissalId(cityId, dateIso, prayer, isReminder)
+        if (dismissalId != null) {
+            builder.extend(NotificationCompat.WearableExtender().setDismissalId(dismissalId))
+        }
 
         val notifId = if (isReminder) 2100 + prayer.ordinal else 2000 + prayer.ordinal
-        NotificationManagerCompat.from(context).notify(notifId, notification)
+        NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }
 }

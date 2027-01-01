@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.prayertimes.core.engine.PrayerTimeCalculator
+import com.prayertimes.core.model.PrayerNotificationId
 import com.prayertimes.core.model.PrayerType
 import com.prayertimes.core.model.SupportedCities
 import com.prayertimes.wear.R
@@ -51,7 +52,16 @@ class WearPrayerAlarmReceiver : BroadcastReceiver() {
                         PrayerTimeCalculator.formatTime(it.timeStringFor(prayer), state.use24Hour)
                     }
                     val reminderMinutes = if (extraMinutes > 0) extraMinutes else state.reminderMinutesBefore.coerceIn(1, 180)
-                    postNotification(appContext, prayer, city.displayName, formattedTime, isReminder, reminderMinutes)
+                    postNotification(
+                        context = appContext,
+                        prayer = prayer,
+                        cityId = city.id,
+                        cityName = city.displayName,
+                        dateIso = dateIso,
+                        formattedTime = formattedTime,
+                        isReminder = isReminder,
+                        reminderMinutes = reminderMinutes,
+                    )
                 }
 
                 WearPrayerAlarmScheduler.rescheduleAll(appContext)
@@ -65,7 +75,9 @@ class WearPrayerAlarmReceiver : BroadcastReceiver() {
     private fun postNotification(
         context: Context,
         prayer: PrayerType,
+        cityId: String,
         cityName: String,
+        dateIso: String?,
         formattedTime: String?,
         isReminder: Boolean,
         reminderMinutes: Int,
@@ -107,7 +119,7 @@ class WearPrayerAlarmReceiver : BroadcastReceiver() {
             }
         }
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_complication_prayer)
             .setContentTitle(title)
             .setContentText(body)
@@ -115,10 +127,14 @@ class WearPrayerAlarmReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openPi)
-            .build()
+
+        val dismissalId = PrayerNotificationId.dismissalId(cityId, dateIso, prayer, isReminder)
+        if (dismissalId != null) {
+            builder.extend(NotificationCompat.WearableExtender().setDismissalId(dismissalId))
+        }
 
         val notifId = if (isReminder) 3100 + prayer.ordinal else 3000 + prayer.ordinal
-        NotificationManagerCompat.from(context).notify(notifId, notification)
+        NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }
 
     private fun ensureChannel(context: Context) {

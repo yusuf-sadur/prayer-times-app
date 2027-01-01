@@ -21,8 +21,8 @@ android {
         applicationId = "com.prayertimes.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.2.5"
+        versionCode = 15
+        versionName = "1.2.6"
     }
 
     signingConfigs {

@@ -125,6 +125,7 @@ fun SettingsScreen(
     initialAvailableRelease: ReleaseInfo? = null,
     onUpdateDiscovered: (ReleaseInfo) -> Unit = {},
     onUpdateUpToDate: () -> Unit = {},
+    onMirrorToWatchChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -673,6 +674,33 @@ fun SettingsScreen(
                                 onCheckedChange = {
                                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                     onVibrateChange(it)
+                                },
+                                colors = prayerSwitchColors(),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Mirror alerts to watch", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    text = if (state.preferences.notifications.mirrorToWatch) {
+                                        "Also sends phone alerts to paired watches"
+                                    } else {
+                                        "Phone only — prevents duplicate alerts with the watch app"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = state.preferences.notifications.mirrorToWatch,
+                                onCheckedChange = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    onMirrorToWatchChange(it)
                                 },
                                 colors = prayerSwitchColors(),
                             )

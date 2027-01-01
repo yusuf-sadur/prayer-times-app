@@ -51,6 +51,7 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIF_VIBRATE = booleanPreferencesKey("notif_vibrate")
         val NOTIF_REMINDER_ENABLED = booleanPreferencesKey("notif_reminder_15min")
         val NOTIF_REMINDER_MINUTES = intPreferencesKey("notif_reminder_minutes")
+        val NOTIF_MIRROR_TO_WATCH = booleanPreferencesKey("notif_mirror_to_watch")
         val LAST_NOTIFIED_UPDATE_VERSION = stringPreferencesKey("last_notified_update_version")
         val UPDATE_RELEASES_ETAG = stringPreferencesKey("update_releases_etag")
 
@@ -78,6 +79,7 @@ class UserPreferencesRepository(private val context: Context) {
         val reminderEnabled = prefs[Keys.NOTIF_REMINDER_ENABLED] ?: true
         val reminderMinutes = (prefs[Keys.NOTIF_REMINDER_MINUTES] ?: NotificationConfig.DEFAULT_REMINDER_MINUTES)
             .coerceIn(NotificationConfig.MIN_REMINDER_MINUTES, NotificationConfig.MAX_REMINDER_MINUTES)
+        val mirrorToWatch = prefs[Keys.NOTIF_MIRROR_TO_WATCH] ?: false
 
         UserPreferences(
             selectedCityId = cityId,
@@ -90,6 +92,7 @@ class UserPreferencesRepository(private val context: Context) {
                 vibrate = vibrate,
                 reminderEnabled = reminderEnabled,
                 reminderMinutesBefore = reminderMinutes,
+                mirrorToWatch = mirrorToWatch,
             ),
         )
     }
@@ -153,6 +156,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setNotificationVibrate(vibrate: Boolean) {
         context.prayerPrefsDataStore.edit { it[Keys.NOTIF_VIBRATE] = vibrate }
+    }
+
+    suspend fun setNotificationMirrorToWatch(mirror: Boolean) {
+        context.prayerPrefsDataStore.edit { it[Keys.NOTIF_MIRROR_TO_WATCH] = mirror }
     }
 
     suspend fun setReminderEnabled(enabled: Boolean) {

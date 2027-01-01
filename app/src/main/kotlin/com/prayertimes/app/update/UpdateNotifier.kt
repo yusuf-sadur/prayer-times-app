@@ -45,6 +45,7 @@ object UpdateNotifier {
             .setContentText(summary)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setLocalOnly(true)
             .setAutoCancel(true)
             .setContentIntent(openPi)
 

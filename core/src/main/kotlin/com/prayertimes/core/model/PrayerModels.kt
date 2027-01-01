@@ -520,6 +520,7 @@ data class NotificationConfig(
     val vibrate: Boolean = true,
     val reminderEnabled: Boolean = true,
     val reminderMinutesBefore: Int = DEFAULT_REMINDER_MINUTES,
+    val mirrorToWatch: Boolean = false,
 ) {
     fun isEnabled(prayer: PrayerType): Boolean = enabledPrayers[prayer] ?: true
 
@@ -530,6 +531,20 @@ data class NotificationConfig(
         const val DEFAULT_REMINDER_MINUTES = 15
         const val MIN_REMINDER_MINUTES = 1
         const val MAX_REMINDER_MINUTES = 180
+    }
+}
+
+object PrayerNotificationId {
+    fun dismissalId(
+        cityId: String,
+        dateIso: String?,
+        prayer: PrayerType,
+        isReminder: Boolean,
+    ): String? {
+        val cleanDate = dateIso?.trim().orEmpty()
+        if (cleanDate.isEmpty()) return null
+        val kind = if (isReminder) "reminder" else "exact"
+        return "prayer:${cityId.trim()}:$cleanDate:${prayer.name}:$kind"
     }
 }
 

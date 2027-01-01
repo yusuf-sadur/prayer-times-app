@@ -358,6 +358,12 @@ class MainViewModel(
         }
     }
 
+    fun setNotificationMirrorToWatch(mirror: Boolean) {
+        viewModelScope.launch {
+            container.preferencesRepository.setNotificationMirrorToWatch(mirror)
+        }
+    }
+
     fun setReminderEnabled(enabled: Boolean) {
         viewModelScope.launch {
             container.preferencesRepository.setReminderEnabled(enabled)

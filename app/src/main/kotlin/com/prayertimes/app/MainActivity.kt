@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
                                 onTogglePrayer = viewModel::togglePrayerNotification,
                                 onSoundUriChange = viewModel::setNotificationSoundUri,
                                 onVibrateChange = viewModel::setNotificationVibrate,
+                                onMirrorToWatchChange = viewModel::setNotificationMirrorToWatch,
                                 onReminderEnabledChange = viewModel::setReminderEnabled,
                                 onReminderMinutesChange = viewModel::setReminderMinutes,
                                 onSyncNow = viewModel::syncAndVerifyNow,
